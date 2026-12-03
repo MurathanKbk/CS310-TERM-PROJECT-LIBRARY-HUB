@@ -34,7 +34,7 @@ class _BooksScreenState extends State<BooksScreen> {
     super.dispose();
   }
 
-  // Aramaya ve secili filtreye uyan kitaplar.
+
   List<Book> get _results => mockBooks.where((book) {
     final q = _search.text.trim().toLowerCase();
     final matchesText =
