@@ -7,6 +7,7 @@ import 'providers/book_provider.dart';
 import 'services/book_service.dart';
 import 'package:firebase_core/firebase_core.dart';
 import 'firebase_options.dart';
+import 'providers/theme_provider.dart';
 
 Future <void> main() async {
   WidgetsFlutterBinding.ensureInitialized();
@@ -19,6 +20,7 @@ Future <void> main() async {
         ChangeNotifierProvider(
           create: (_) => BookProvider(BookService())..loadBooks(),
         ),
+        ChangeNotifierProvider(create: (_) => ThemeProvider()..load()),
       ],
       child: const LibraryHubApp(),
     ),
@@ -35,7 +37,7 @@ class LibraryHubApp extends StatelessWidget {
       debugShowCheckedModeBanner: false,
       theme: AppTheme.light,
       darkTheme: AppTheme.dark,
-      themeMode: ThemeMode.system,
+      themeMode: context.watch<ThemeProvider>().mode,
       home: const SplashScreen(),
     );
   }

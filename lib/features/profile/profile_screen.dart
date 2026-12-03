@@ -9,6 +9,8 @@ import 'change_password_screen.dart';
 import 'edit_profile_screen.dart';
 import 'profile_widgets.dart';
 import '../reservation/my_borrowings_screen.dart';
+import 'package:provider/provider.dart';
+import '../../providers/theme_provider.dart';
 
 class ProfileScreen extends StatefulWidget {
   const ProfileScreen({super.key});
@@ -20,7 +22,6 @@ class ProfileScreen extends StatefulWidget {
 class _ProfileScreenState extends State<ProfileScreen> {
   AppUser _user = mockUser;
   bool _dueReminders = true;
-  bool _darkMode = false;
 
   Future<void> _editProfile() async {
     final updated = await Navigator.of(context).push<AppUser>(
@@ -133,9 +134,9 @@ class _ProfileScreenState extends State<ProfileScreen> {
                   icon: Icons.dark_mode_outlined,
                   label: 'Dark mode',
                   trailing: Switch(
-                    value: _darkMode,
+                    value: context.watch<ThemeProvider>().isDark,
                     activeTrackColor: colors.primary,
-                    onChanged: (value) => setState(() => _darkMode = value),
+                    onChanged: (value) => context.read<ThemeProvider>().setDark(value),
                   ),
                 ),
                 SettingsTile(
