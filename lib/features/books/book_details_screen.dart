@@ -5,6 +5,8 @@ import '../../core/widgets/app_button.dart';
 import '../../core/widgets/network_cover.dart';
 import '../../models/book.dart';
 import '../reservation/reservation_form_screen.dart';
+import 'package:provider/provider.dart';
+import '../../providers/book_provider.dart';
 
 class BookDetailsScreen extends StatelessWidget{
   const BookDetailsScreen({super.key, required this.book});
@@ -13,6 +15,7 @@ class BookDetailsScreen extends StatelessWidget{
 
   @override
   Widget build(BuildContext context){
+    final book = context.watch<BookProvider>().bookById(this.book.id) ?? this.book;
     final colors = Theme.of(context).colorScheme;
     final statusColor = book.isAvailable ? colors.tertiary : colors.error;
 

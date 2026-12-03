@@ -16,6 +16,15 @@ class BookProvider extends ChangeNotifier{
   bool get isLoading => _isLoading;
   String? get error => _error;
 
+
+
+  Book? bookById(String id){
+    for(final book in _books){
+      if(book.id == id) return book;
+    }
+    return null;
+  }
+
   Future<void>loadBooks() async{
     _isLoading = true;
     _error = null;

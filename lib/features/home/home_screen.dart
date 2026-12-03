@@ -1,10 +1,10 @@
 import 'package:flutter/material.dart';
-
 import '../../core/theme/app_spacing.dart';
 import '../../core/theme/app_text_styles.dart';
 import '../../core/widgets/app_text_field.dart';
 import '../../core/widgets/book_card.dart';
-import '../../data/mock_books.dart';
+import 'package:provider/provider.dart';
+import '../../providers/book_provider.dart';
 import '../../models/book.dart';
 import '../books/book_details_screen.dart';
 import '../books/books_screen.dart';
@@ -26,11 +26,14 @@ class HomeScreen extends StatefulWidget {
 
 class _HomeScreenState extends State<HomeScreen> {
   // Kopya liste: X'e basinca sadece ekrandaki liste degisir.
-  late final List<Book> _dueSoon = mockBooks
-      .where((book) => !book.isAvailable)
+  final Set<String>_dismissed = {};
+  List<Book> get _dueSoon => context
+      .read<BookProvider>()
+      .books
+      .where((b) => !b.isAvailable && !_dismissed.contains(b.id))
       .toList();
 
-  void _remove(Book book) => setState(() => _dueSoon.remove(book));
+  void _remove (Book book) => setState(() => _dismissed.add(book.id));
 
   void _openBooks(String query) => Navigator.of(context).push(
     MaterialPageRoute<void>(
@@ -47,6 +50,7 @@ class _HomeScreenState extends State<HomeScreen> {
 
   @override
   Widget build(BuildContext context) {
+    final provider = context.watch<BookProvider>();
     final colors = Theme.of(context).colorScheme;
     final roomBookings = widget.bookings ?? demoRoomBookings;
 
@@ -151,7 +155,11 @@ class _HomeScreenState extends State<HomeScreen> {
             const SizedBox(height: AppSpacing.lg),
             Text('Due soon', style: AppTextStyles.heading),
             const SizedBox(height: AppSpacing.sm),
-            if (_dueSoon.isEmpty)
+            if (provider.isLoading)
+              const Center(child : CircularProgressIndicator())
+            else if (provider.error !=null)
+              Text(provider.error!, style: AppTextStyles.body)
+            else if (_dueSoon.isEmpty)
               Text('Nothing due soon', style: AppTextStyles.body),
             for (final book in _dueSoon) ...[
               BookCard(
