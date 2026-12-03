@@ -8,6 +8,8 @@ import 'services/book_service.dart';
 import 'package:firebase_core/firebase_core.dart';
 import 'firebase_options.dart';
 import 'providers/theme_provider.dart';
+import 'providers/follow_provider.dart';
+import 'services/follow_service.dart';
 
 Future <void> main() async {
   WidgetsFlutterBinding.ensureInitialized();
@@ -21,6 +23,7 @@ Future <void> main() async {
           create: (_) => BookProvider(BookService())..loadBooks(),
         ),
         ChangeNotifierProvider(create: (_) => ThemeProvider()..load()),
+        ChangeNotifierProvider(create: (_) => FollowProvider(FollowService())..load()),
       ],
       child: const LibraryHubApp(),
     ),

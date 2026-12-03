@@ -7,6 +7,7 @@ import '../../models/book.dart';
 import '../reservation/reservation_form_screen.dart';
 import 'package:provider/provider.dart';
 import '../../providers/book_provider.dart';
+import '../../providers/follow_provider.dart';
 
 class BookDetailsScreen extends StatelessWidget{
   const BookDetailsScreen({super.key, required this.book});
@@ -16,6 +17,7 @@ class BookDetailsScreen extends StatelessWidget{
   @override
   Widget build(BuildContext context){
     final book = context.watch<BookProvider>().bookById(this.book.id) ?? this.book;
+    final isFollowing = context.watch<FollowProvider>().isFollowing(book.id);
     final colors = Theme.of(context).colorScheme;
     final statusColor = book.isAvailable ? colors.tertiary : colors.error;
 
@@ -66,7 +68,21 @@ class BookDetailsScreen extends StatelessWidget{
                 : null,
            ),
           const SizedBox(height: AppSpacing.sm),
-          AppButton(label: 'Follow for alerts', outlined: true, onPressed:(){}),
+          AppButton(
+            label: isFollowing ? 'Following' : 'Follow for alerts',
+            outlined: true,
+            onPressed: () async {
+              final messenger = ScaffoldMessenger.of(context);
+              final ok = await context.read<FollowProvider>().toggle(book.id);
+              messenger.showSnackBar(SnackBar(
+                content: Text(ok
+                    ? (isFollowing
+                    ? 'Stopped following "${book.title}".'
+                    : 'You will get alerts for "${book.title}".')
+                    : 'Could not update. Please try again.'),
+              ));
+            },
+          ),
         ],
       ),
     );
