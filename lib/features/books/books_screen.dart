@@ -4,7 +4,8 @@ import '../../core/theme/app_spacing.dart';
 import '../../core/theme/app_text_styles.dart';
 import '../../core/widgets/app_text_field.dart';
 import '../../core/widgets/book_card.dart';
-import '../../data/mock_books.dart';
+import 'package:provider/provider.dart';
+import '../../providers/book_provider.dart';
 import '../../models/book.dart';
 import 'book_details_screen.dart';
 
@@ -35,12 +36,12 @@ class _BooksScreenState extends State<BooksScreen> {
   }
 
 
-  List<Book> get _results => mockBooks.where((book) {
+  List<Book>_applyFilters(List<Book> books) => books.where((book){
     final q = _search.text.trim().toLowerCase();
     final matchesText =
         book.title.toLowerCase().contains(q) ||
         book.author.toLowerCase().contains(q);
-    final matchesFilter = switch (_filter) {
+    final matchesFilter = switch (_filter){
       _Filter.all => true,
       _Filter.available => book.isAvailable,
       _Filter.borrowed => !book.isAvailable,
@@ -51,7 +52,8 @@ class _BooksScreenState extends State<BooksScreen> {
   @override
   Widget build(BuildContext context) {
     final colors = Theme.of(context).colorScheme;
-    final results = _results;
+    final provider = context.watch<BookProvider>();
+    final results = _applyFilters(provider.books);
 
     return Scaffold(
       appBar: widget.showBackButton
@@ -90,25 +92,40 @@ class _BooksScreenState extends State<BooksScreen> {
               ],
             ),
             const SizedBox(height: AppSpacing.sm),
-            if (results.isEmpty)
+            if(provider.isLoading)
+              const Padding(
+                padding : EdgeInsets.only(top: AppSpacing.lg),
+                child: Center(child: CircularProgressIndicator()),
+              )
+            else if (provider.error!= null)
               Padding(
                 padding: const EdgeInsets.only(top: AppSpacing.lg),
-                child: Center(
-                  child: Text('No books found', style: AppTextStyles.body),
+                child: Column(
+                  children: [
+                    Text(provider.error!, style: AppTextStyles.body),
+                    TextButton(
+                      onPressed: () => context.read<BookProvider>().loadBooks(),
+                      child: const Text('Try Again'),
+                    ),
+                  ],
                 ),
-              ),
-            for (final book in results) ...[
-              BookCard(
-                book: book,
-                onTap: () => Navigator.push(
-                  context,
-                  MaterialPageRoute(
-                    builder: (_) => BookDetailsScreen(book: book),
+              )
+            else if (results.isEmpty)
+              Padding(
+                padding: const EdgeInsets.only(top: AppSpacing.lg),
+                child: Center(child: Text('No books found', style: AppTextStyles.body)),
+              )
+            else
+              for (final book in results) ...[
+                BookCard(
+                  book: book,
+                  onTap: () => Navigator.push(
+                    context,
+                    MaterialPageRoute(builder: (_) => BookDetailsScreen(book: book)),
                   ),
                 ),
-              ),
-              const SizedBox(height: AppSpacing.sm),
-            ],
+                const SizedBox(height: AppSpacing.sm),
+              ],
           ],
         ),
       ),
