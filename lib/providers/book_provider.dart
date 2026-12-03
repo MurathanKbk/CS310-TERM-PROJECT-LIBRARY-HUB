@@ -39,4 +39,31 @@ class BookProvider extends ChangeNotifier{
     _isLoading = false;
     notifyListeners();
   }
+
+  Future<bool> setStatus(
+      String id,
+      BookStatus status, {
+        String? dueDate,
+      }) async {
+    try {
+      await _service.updateStatus(id, status, dueDate: dueDate);
+      _books = _books
+          .map((b) => b.id == id
+          ? Book(
+        id: b.id,
+        title: b.title,
+        author: b.author,
+        status: status,
+        coverUrl: b.coverUrl,
+        dueDate: dueDate,
+        expectedReturn: dueDate,
+      )
+          : b)
+          .toList();
+      notifyListeners();
+      return true;
+    } catch (_) {
+      return false;
+    }
+  }
 }

@@ -37,3 +37,18 @@ flutter test
 
 Step 2.2 uses sample data. Room reservations are kept for the current app
 session. Network book covers fall back to placeholders when a cover is unavailable.
+
+## Data source and setup (Step 3)
+
+- **Data source:** Cloud Firestore (`books`, `users/{uid}/followed_books`).
+  Authentication uses Firebase Authentication with email and password.
+- **Firebase project:** `libraryhub-group34`. The config files are in the
+  repository (`lib/firebase_options.dart`, `android/app/google-services.json`,
+  `ios/Runner/GoogleService-Info.plist`). No private keys or service-account
+  files are committed.
+- **Run:** `flutter pub get`, then `flutter run` on an Android emulator or
+  iOS simulator. An internet connection is required.
+- **Flutter version:** 3.47.7 (Dart 3.13.5).
+- **Shared Preferences:** the theme (light/dark) is saved and restored when the
+  app is reopened.
+- **Test account:** given in the submission PDF.

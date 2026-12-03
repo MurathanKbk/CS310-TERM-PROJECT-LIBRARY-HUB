@@ -22,4 +22,13 @@ class BookService {
     }
     await batch.commit();
   }
+
+  Future<void> updateStatus(String id, BookStatus status, {String? dueDate,}){
+    return _books.doc(id).update({
+      'status' : status.name,
+      'dueDate' : dueDate,
+      'expectedReturn' : dueDate,
+    });
+
+  }
 }
