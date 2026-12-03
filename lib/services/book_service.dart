@@ -1,9 +1,25 @@
+import 'package:cloud_firestore/cloud_firestore.dart';
+import 'package:firebase_core/firebase_core.dart';
+
 import '../data/mock_books.dart';
 import '../models/book.dart';
 
 class BookService {
+  final CollectionReference<Map<String,dynamic>> _books =
+      FirebaseFirestore.instance.collection('books');
+
   Future<List<Book>> fetchBooks() async{
-    await Future.delayed(const Duration(milliseconds: 800));
-    return mockBooks.toList();
+    final snapshot = await _books.get().timeout(const Duration(seconds:10));
+    return snapshot.docs
+        .map((doc) => Book.fromMap(doc.data(), id: doc.id))
+        .toList();
+  }
+
+  Future<void> seedBooks() async{
+    final batch = FirebaseFirestore.instance.batch();
+    for(final book in mockBooks){
+      batch.set(_books.doc(book.id), book.toMap());
+    }
+    await batch.commit();
   }
 }
