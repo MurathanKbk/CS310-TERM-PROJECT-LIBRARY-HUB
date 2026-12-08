@@ -1,13 +1,17 @@
 import 'package:flutter/material.dart';
+import 'package:provider/provider.dart';
 
 import '../../core/theme/app_spacing.dart';
 import '../../core/theme/app_text_styles.dart';
 import '../../core/widgets/app_button.dart';
 import '../../core/widgets/app_logo.dart';
 import '../../core/widgets/app_text_field.dart';
+import '../../providers/auth_provider.dart';
 import 'auth_validators.dart';
+import 'session.dart';
 
-/// Sign-up screen. UI only in Step 2.2: the account is not really created.
+/// Sign-up screen. Creates a Firebase Authentication account and the
+/// user's profile document in Firestore (users/{uid}).
 class SignUpScreen extends StatefulWidget {
   const SignUpScreen({super.key});
 
@@ -39,7 +43,7 @@ class _SignUpScreenState extends State<SignUpScreen> {
     super.dispose();
   }
 
-  void _signUp() {
+  Future<void> _signUp() async {
     setState(() {
       _nameError =
           AuthValidators.requiredField(_nameController.text, 'Full name');
@@ -62,34 +66,50 @@ class _SignUpScreenState extends State<SignUpScreen> {
     ].any((error) => error != null);
     if (hasError) return;
 
-    _showSuccessDialog();
+    final error = await context.read<AuthProvider>().signUp(
+          fullName: _nameController.text,
+          email: _emailController.text,
+          studentId: _studentIdController.text,
+          password: _passwordController.text,
+        );
+    if (!mounted) return;
+    if (error != null) {
+      // e.g. "An account already exists with this email."
+      ScaffoldMessenger.of(context)
+        ..hideCurrentSnackBar()
+        ..showSnackBar(SnackBar(content: Text(error)));
+      return;
+    }
+    await _showSuccessDialog();
   }
 
   Future<void> _showSuccessDialog() async {
     await showDialog<void>(
       context: context,
+      barrierDismissible: false,
       builder: (dialogContext) => AlertDialog(
         title: Text('Account created', style: AppTextStyles.heading),
         content: Text(
-          'Welcome to LibraryHub, ${_nameController.text.trim()}! '
-          'You can now log in.',
+          'Welcome to LibraryHub, ${_nameController.text.trim()}!',
           style: AppTextStyles.body,
         ),
         actions: [
           TextButton(
             onPressed: () => Navigator.of(dialogContext).pop(),
-            child: const Text('Go to login'),
+            child: const Text('Continue'),
           ),
         ],
       ),
     );
     if (!mounted) return;
-    Navigator.of(context).pop(); // back to the login screen
+    // Firebase signs the new user in automatically, so open the app.
+    goToApp(context);
   }
 
   @override
   Widget build(BuildContext context) {
     final colors = Theme.of(context).colorScheme;
+    final isLoading = context.watch<AuthProvider>().isLoading;
 
     return Scaffold(
       appBar: AppBar(
@@ -176,8 +196,8 @@ class _SignUpScreenState extends State<SignUpScreen> {
             const SizedBox(height: AppSpacing.md),
             // Disabled until the terms checkbox is ticked.
             AppButton(
-              label: 'Sign up',
-              onPressed: _acceptedTerms ? _signUp : null,
+              label: isLoading ? 'Creating account...' : 'Sign up',
+              onPressed: _acceptedTerms && !isLoading ? _signUp : null,
             ),
             const SizedBox(height: AppSpacing.lg),
             Wrap(

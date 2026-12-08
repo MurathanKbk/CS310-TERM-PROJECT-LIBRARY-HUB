@@ -1,0 +1,32 @@
+import 'package:flutter/material.dart';
+import 'package:provider/provider.dart';
+
+import '../../providers/follow_provider.dart';
+import '../shell/main_shell.dart';
+import 'login_screen.dart';
+
+/// Reloads every provider that keeps per-user data.
+/// The app starts before anyone is signed in, so after login or logout
+/// these providers must load again for the new user.
+/// Add your own provider's load() here (e.g. BorrowingProvider, RoomProvider).
+Future<void> reloadUserData(BuildContext context) async {
+  await context.read<FollowProvider>().load();
+}
+
+/// Opens the main app and removes auth screens from the back stack.
+void goToApp(BuildContext context) {
+  reloadUserData(context);
+  Navigator.of(context).pushAndRemoveUntil(
+    MaterialPageRoute<void>(builder: (_) => const MainShell()),
+    (route) => false,
+  );
+}
+
+/// Opens Login and removes every protected screen from the back stack,
+/// so the back button cannot return to them after logout.
+void goToLogin(BuildContext context) {
+  Navigator.of(context).pushAndRemoveUntil(
+    MaterialPageRoute<void>(builder: (_) => const LoginScreen()),
+    (route) => false,
+  );
+}

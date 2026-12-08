@@ -1,15 +1,17 @@
 import 'package:flutter/material.dart';
+import 'package:provider/provider.dart';
 
 import '../../core/theme/app_spacing.dart';
 import '../../core/theme/app_text_styles.dart';
 import '../../core/widgets/app_button.dart';
 import '../../core/widgets/app_logo.dart';
 import '../../core/widgets/app_text_field.dart';
-import '../home/home_screen.dart';
+import '../../providers/auth_provider.dart';
 import 'auth_validators.dart';
+import 'session.dart';
 import 'sign_up_screen.dart';
-import '../shell/main_shell.dart';
-/// Login screen. UI only in Step 2.2: no real authentication yet.
+
+/// Login screen. Signs in with Firebase Authentication (email + password).
 class LoginScreen extends StatefulWidget {
   const LoginScreen({super.key});
 
@@ -31,7 +33,7 @@ class _LoginScreenState extends State<LoginScreen> {
     super.dispose();
   }
 
-  void _login() {
+  Future<void> _login() async {
     setState(() {
       _emailError = AuthValidators.email(_emailController.text);
       _passwordError =
@@ -39,10 +41,19 @@ class _LoginScreenState extends State<LoginScreen> {
     });
     if (_emailError != null || _passwordError != null) return;
 
-    // Valid input: go to the home screen and remove login from the back stack.
-    Navigator.of(context).pushReplacement(
-      MaterialPageRoute<void>(builder: (_) => const MainShell()),
-    );
+    final error = await context.read<AuthProvider>().signIn(
+          email: _emailController.text,
+          password: _passwordController.text,
+        );
+    if (!mounted) return;
+    if (error != null) {
+      ScaffoldMessenger.of(context)
+        ..hideCurrentSnackBar()
+        ..showSnackBar(SnackBar(content: Text(error)));
+      return;
+    }
+    // Signed in: open the app and remove Login from the back stack.
+    goToApp(context);
   }
 
   void _showForgotPassword() {
@@ -56,6 +67,7 @@ class _LoginScreenState extends State<LoginScreen> {
   @override
   Widget build(BuildContext context) {
     final colors = Theme.of(context).colorScheme;
+    final isLoading = context.watch<AuthProvider>().isLoading;
 
     return Scaffold(
       body: SafeArea(
@@ -109,7 +121,10 @@ class _LoginScreenState extends State<LoginScreen> {
               ),
             ),
             const SizedBox(height: AppSpacing.sm),
-            AppButton(label: 'Log in', onPressed: _login),
+            AppButton(
+              label: isLoading ? 'Logging in...' : 'Log in',
+              onPressed: isLoading ? null : _login,
+            ),
             const SizedBox(height: AppSpacing.lg),
             _BottomLink(
               text: "Don't have an account?",
