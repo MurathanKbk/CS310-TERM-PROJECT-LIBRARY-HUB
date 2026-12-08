@@ -1,14 +1,17 @@
 import 'package:flutter/material.dart';
+import 'package:provider/provider.dart';
 
 import '../../core/theme/app_spacing.dart';
 import '../../core/theme/app_text_styles.dart';
 import '../../core/widgets/app_button.dart';
 import '../../core/widgets/app_text_field.dart';
 import '../../models/app_user.dart';
+import '../../providers/auth_provider.dart';
 import '../auth/auth_validators.dart';
 import 'profile_widgets.dart';
 
-/// Edit profile form. Returns the updated [AppUser] with Navigator.pop.
+/// Edit profile form. Saves the changes to Firestore (users/{uid})
+/// through AuthProvider.
 class EditProfileScreen extends StatefulWidget {
   const EditProfileScreen({super.key, required this.user});
 
@@ -26,7 +29,6 @@ class _EditProfileScreenState extends State<EditProfileScreen> {
   late final _phoneController = TextEditingController(text: widget.user.phone);
 
   String? _nameError;
-  String? _emailError;
   String? _studentIdError;
 
   @override
@@ -42,43 +44,36 @@ class _EditProfileScreenState extends State<EditProfileScreen> {
     setState(() {
       _nameError =
           AuthValidators.requiredField(_nameController.text, 'Full name');
-      _emailError = AuthValidators.email(_emailController.text);
       _studentIdError =
           AuthValidators.requiredField(_studentIdController.text, 'Student ID');
     });
-    if (_nameError != null || _emailError != null || _studentIdError != null) {
-      return;
-    }
+    if (_nameError != null || _studentIdError != null) return;
 
     final updated = widget.user.copyWith(
       fullName: _nameController.text.trim(),
-      email: _emailController.text.trim(),
       studentId: _studentIdController.text.trim(),
       phone: _phoneController.text.trim(),
     );
 
-    await showDialog<void>(
-      context: context,
-      builder: (dialogContext) => AlertDialog(
-        title: Text('Profile updated', style: AppTextStyles.heading),
-        content: Text(
-          'Your profile information has been saved.',
-          style: AppTextStyles.body,
-        ),
-        actions: [
-          TextButton(
-            onPressed: () => Navigator.of(dialogContext).pop(),
-            child: const Text('OK'),
-          ),
-        ],
-      ),
-    );
+    final error = await context.read<AuthProvider>().updateProfile(updated);
     if (!mounted) return;
-    Navigator.of(context).pop(updated);
+    final messenger = ScaffoldMessenger.of(context);
+    messenger.hideCurrentSnackBar();
+    if (error != null) {
+      messenger.showSnackBar(SnackBar(content: Text(error)));
+      return;
+    }
+    messenger.showSnackBar(
+      const SnackBar(content: Text('Profile updated.')),
+    );
+    Navigator.of(context).pop();
   }
 
   @override
   Widget build(BuildContext context) {
+    final colors = Theme.of(context).colorScheme;
+    final isLoading = context.watch<AuthProvider>().isLoading;
+
     return Scaffold(
       appBar: AppBar(
         title: Text('Edit Profile', style: AppTextStyles.heading),
@@ -102,12 +97,19 @@ class _EditProfileScreenState extends State<EditProfileScreen> {
               errorText: _nameError,
             ),
             const SizedBox(height: AppSpacing.md),
+            // Email is the login id in Firebase Auth, so it is not edited here.
             AppTextField(
               label: 'Email',
               hint: 'name@sabanciuniv.edu',
               controller: _emailController,
-              keyboardType: TextInputType.emailAddress,
-              errorText: _emailError,
+              readOnly: true,
+            ),
+            const SizedBox(height: AppSpacing.xs),
+            Text(
+              'Email is your login and cannot be changed.',
+              style: AppTextStyles.caption.copyWith(
+                color: colors.onSurfaceVariant,
+              ),
             ),
             const SizedBox(height: AppSpacing.md),
             AppTextField(
@@ -125,7 +127,10 @@ class _EditProfileScreenState extends State<EditProfileScreen> {
               keyboardType: TextInputType.phone,
             ),
             const SizedBox(height: AppSpacing.lg),
-            AppButton(label: 'Save changes', onPressed: _save),
+            AppButton(
+              label: isLoading ? 'Saving...' : 'Save changes',
+              onPressed: isLoading ? null : _save,
+            ),
           ],
         ),
       ),
