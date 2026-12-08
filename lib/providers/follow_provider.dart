@@ -9,14 +9,20 @@ class FollowProvider extends ChangeNotifier{
   final FollowService _service;
   Set<String> _ids = {};
 
-  // HASAN AUTHU YAPINCA SURADAKI DEMO-USER'I DEGISTIRMEN GEREKECEK TODO
-  String get _uid => FirebaseAuth.instance.currentUser?.uid ?? 'demo-user';
+  // Signed-in user's id; null when nobody is logged in (set by Firebase Auth).
+  String? get _uid => FirebaseAuth.instance.currentUser?.uid;
 
   bool isFollowing(String bookId) => _ids.contains(bookId);
 
   Future<void> load() async{
+    final uid = _uid;
+    if (uid == null) {
+      _ids = {};
+      notifyListeners();
+      return;
+    }
     try{
-      _ids = await _service.fetchFollowedIds(_uid);
+      _ids = await _service.fetchFollowedIds(uid);
       notifyListeners();
     } catch(_){
 
@@ -24,12 +30,14 @@ class FollowProvider extends ChangeNotifier{
   }
 
   Future<bool> toggle(String bookId) async{
+    final uid = _uid;
+    if (uid == null) return false;
     try{
       if (isFollowing(bookId)){
-        await _service.unfollow(_uid, bookId);
+        await _service.unfollow(uid, bookId);
         _ids.remove(bookId);
       } else{
-        await _service.follow(_uid, bookId);
+        await _service.follow(uid, bookId);
         _ids.add(bookId);
       }
       notifyListeners();
