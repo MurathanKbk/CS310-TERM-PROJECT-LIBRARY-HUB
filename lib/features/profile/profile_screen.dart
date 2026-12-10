@@ -3,6 +3,7 @@ import 'package:provider/provider.dart';
 
 import '../../core/theme/app_spacing.dart';
 import '../../core/theme/app_text_styles.dart';
+import '../../core/widgets/app_text_field.dart';
 import '../../models/app_user.dart';
 import '../../providers/auth_provider.dart';
 import '../../providers/settings_provider.dart';
@@ -97,6 +98,30 @@ class ProfileScreen extends StatelessWidget {
     if (!context.mounted) return;
     await reloadUserData(context); // clears the previous user's data
     if (!context.mounted) return;
+    goToLogin(context);
+  }
+
+  /// Asks for the password, then deletes the profile and the account.
+  Future<void> _deleteAccount(BuildContext context) async {
+    final password = await showDialog<String>(
+      context: context,
+      builder: (_) => const _DeleteAccountDialog(),
+    );
+    if (password == null || !context.mounted) return;
+
+    final error = await context.read<AuthProvider>().deleteAccount(password);
+    if (!context.mounted) return;
+    final messenger = ScaffoldMessenger.of(context);
+    messenger.hideCurrentSnackBar();
+    if (error != null) {
+      messenger.showSnackBar(SnackBar(content: Text(error)));
+      return;
+    }
+    await reloadUserData(context); // clears the deleted user's data
+    if (!context.mounted) return;
+    messenger.showSnackBar(
+      const SnackBar(content: Text('Your account has been deleted.')),
+    );
     goToLogin(context);
   }
 
@@ -211,6 +236,16 @@ class ProfileScreen extends StatelessWidget {
                 child: Text('Log out', style: AppTextStyles.button),
               ),
             ),
+            const SizedBox(height: AppSpacing.sm),
+            Center(
+              child: TextButton(
+                onPressed: () => _deleteAccount(context),
+                child: Text(
+                  'Delete account',
+                  style: AppTextStyles.body.copyWith(color: colors.error),
+                ),
+              ),
+            ),
             const SizedBox(height: AppSpacing.md),
           ],
         ),
@@ -320,6 +355,74 @@ class _ProfileHeader extends StatelessWidget {
           ],
         ),
       ),
+    );
+  }
+}
+
+/// Confirmation dialog for deleting the account. Returns the entered
+/// password, or null when the user cancels.
+class _DeleteAccountDialog extends StatefulWidget {
+  const _DeleteAccountDialog();
+
+  @override
+  State<_DeleteAccountDialog> createState() => _DeleteAccountDialogState();
+}
+
+class _DeleteAccountDialogState extends State<_DeleteAccountDialog> {
+  final _passwordController = TextEditingController();
+  String? _error;
+
+  @override
+  void dispose() {
+    _passwordController.dispose();
+    super.dispose();
+  }
+
+  void _confirm() {
+    if (_passwordController.text.isEmpty) {
+      setState(() => _error = 'Password is required');
+      return;
+    }
+    Navigator.of(context).pop(_passwordController.text);
+  }
+
+  @override
+  Widget build(BuildContext context) {
+    final colors = Theme.of(context).colorScheme;
+
+    return AlertDialog(
+      title: Text('Delete account?', style: AppTextStyles.heading),
+      content: SingleChildScrollView(
+        child: Column(
+          mainAxisSize: MainAxisSize.min,
+          crossAxisAlignment: CrossAxisAlignment.start,
+          children: [
+            Text(
+              'Your profile and saved data will be permanently deleted. '
+              'Enter your password to confirm.',
+              style: AppTextStyles.body,
+            ),
+            const SizedBox(height: AppSpacing.md),
+            AppTextField(
+              label: 'Password',
+              hint: '••••••••',
+              controller: _passwordController,
+              obscureText: true,
+              errorText: _error,
+            ),
+          ],
+        ),
+      ),
+      actions: [
+        TextButton(
+          onPressed: () => Navigator.of(context).pop(),
+          child: const Text('Cancel'),
+        ),
+        TextButton(
+          onPressed: _confirm,
+          child: Text('Delete', style: TextStyle(color: colors.error)),
+        ),
+      ],
     );
   }
 }
