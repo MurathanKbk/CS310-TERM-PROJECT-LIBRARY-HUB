@@ -131,6 +131,20 @@ class AuthProvider extends ChangeNotifier {
         ));
   }
 
+  /// Deletes the account: checks the password, removes the Firestore
+  /// profile while still signed in, then deletes the Firebase Auth user.
+  Future<String?> deleteAccount(String currentPassword) {
+    return _guard(() async {
+      final uid = _user?.uid;
+      if (uid == null) throw const AuthException('Please log in again.');
+      await _auth.reauthenticate(currentPassword);
+      await _users.deleteUser(uid);
+      await _auth.deleteCurrentUser();
+      _user = null;
+      _profile = null;
+    });
+  }
+
   Future<String?> _guard(Future<void> Function() action) async {
     _isLoading = true;
     _error = null;

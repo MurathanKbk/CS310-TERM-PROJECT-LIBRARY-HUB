@@ -43,12 +43,9 @@ class AuthService {
 
   Future<void> signOut() => _auth.signOut();
 
-  /// Firebase asks for a recent login before a password change,
-  /// so the user is re-authenticated with the current password first.
-  Future<void> changePassword({
-    required String currentPassword,
-    required String newPassword,
-  }) {
+  /// Checks the current password again. Firebase asks for a recent login
+  /// before sensitive actions like a password change or account deletion.
+  Future<void> reauthenticate(String currentPassword) {
     return _run(() async {
       final user = _auth.currentUser;
       if (user == null || user.email == null) {
@@ -59,7 +56,24 @@ class AuthService {
         password: currentPassword,
       );
       await user.reauthenticateWithCredential(credential);
-      await user.updatePassword(newPassword);
+    });
+  }
+
+  Future<void> changePassword({
+    required String currentPassword,
+    required String newPassword,
+  }) async {
+    await reauthenticate(currentPassword);
+    await _run(() => _auth.currentUser!.updatePassword(newPassword));
+  }
+
+  /// Deletes the signed-in account from Firebase Authentication.
+  /// Call reauthenticate first.
+  Future<void> deleteCurrentUser() {
+    return _run(() async {
+      final user = _auth.currentUser;
+      if (user == null) throw const AuthException('Please log in again.');
+      await user.delete();
     });
   }
 

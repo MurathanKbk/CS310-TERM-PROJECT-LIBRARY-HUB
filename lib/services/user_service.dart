@@ -29,4 +29,23 @@ class UserService {
       SetOptions(merge: true),
     );
   }
+
+  /// Deletes the profile and the user's own sub-collections.
+  /// Firestore does not delete sub-collections with their parent document,
+  /// so each one is cleared first.
+  Future<void> deleteUser(String uid) async {
+    final userDoc = _users.doc(uid);
+    final batch = FirebaseFirestore.instance.batch();
+    for (final name in const ['followed_books', 'borrowings']) {
+      final docs = await userDoc
+          .collection(name)
+          .get()
+          .timeout(const Duration(seconds: 10));
+      for (final doc in docs.docs) {
+        batch.delete(doc.reference);
+      }
+    }
+    batch.delete(userDoc);
+    await batch.commit();
+  }
 }
