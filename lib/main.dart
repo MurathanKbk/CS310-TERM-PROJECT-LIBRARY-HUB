@@ -3,7 +3,11 @@ import 'package:provider/provider.dart';
 
 import 'core/theme/app_theme.dart';
 import 'features/auth/splash_screen.dart';
+import 'providers/auth_provider.dart';
 import 'providers/book_provider.dart';
+import 'providers/settings_provider.dart';
+import 'services/auth_service.dart';
+import 'services/user_service.dart';
 import 'services/book_service.dart';
 import 'package:firebase_core/firebase_core.dart';
 import 'firebase_options.dart';
@@ -19,6 +23,10 @@ Future <void> main() async {
   runApp(
     MultiProvider(
       providers: [
+        ChangeNotifierProvider(
+          create: (_) => AuthProvider(AuthService(), UserService()),
+        ),
+        ChangeNotifierProvider(create: (_) => SettingsProvider()..load()),
         ChangeNotifierProvider(
           create: (_) => BookProvider(BookService())..loadBooks(),
         ),

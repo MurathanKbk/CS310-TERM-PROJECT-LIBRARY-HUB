@@ -1,9 +1,11 @@
 import 'package:flutter/material.dart';
+import 'package:provider/provider.dart';
 
 import '../../core/theme/app_spacing.dart';
 import '../../core/theme/app_text_styles.dart';
 import '../../core/widgets/app_button.dart';
 import '../../core/widgets/app_text_field.dart';
+import '../../providers/auth_provider.dart';
 import '../auth/auth_validators.dart';
 
 class ChangePasswordScreen extends StatefulWidget {
@@ -49,6 +51,24 @@ class _ChangePasswordScreenState extends State<ChangePasswordScreen> {
       return;
     }
 
+    // Firebase checks the current password, then saves the new one.
+    final error = await context.read<AuthProvider>().changePassword(
+          currentPassword: _currentController.text,
+          newPassword: _newController.text,
+        );
+    if (!mounted) return;
+    if (error != null) {
+      setState(() {
+        if (error == 'Email or password is incorrect.') {
+          _currentError = 'Current password is incorrect';
+        }
+      });
+      ScaffoldMessenger.of(context)
+        ..hideCurrentSnackBar()
+        ..showSnackBar(SnackBar(content: Text(error)));
+      return;
+    }
+
     await showDialog<void>(
       context: context,
       builder: (dialogContext) => AlertDialog(
@@ -72,6 +92,7 @@ class _ChangePasswordScreenState extends State<ChangePasswordScreen> {
   @override
   Widget build(BuildContext context) {
     final colors = Theme.of(context).colorScheme;
+    final isLoading = context.watch<AuthProvider>().isLoading;
 
     return Scaffold(
       appBar: AppBar(
@@ -114,7 +135,10 @@ class _ChangePasswordScreenState extends State<ChangePasswordScreen> {
               errorText: _confirmError,
             ),
             const SizedBox(height: AppSpacing.lg),
-            AppButton(label: 'Update password', onPressed: _update),
+            AppButton(
+              label: isLoading ? 'Updating...' : 'Update password',
+              onPressed: isLoading ? null : _update,
+            ),
           ],
         ),
       ),

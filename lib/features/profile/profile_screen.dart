@@ -1,49 +1,75 @@
 import 'package:flutter/material.dart';
+import 'package:provider/provider.dart';
 
 import '../../core/theme/app_spacing.dart';
 import '../../core/theme/app_text_styles.dart';
-import '../../data/mock_user.dart';
+import '../../core/widgets/app_text_field.dart';
 import '../../models/app_user.dart';
-import '../auth/login_screen.dart';
+import '../../providers/auth_provider.dart';
+import '../../providers/settings_provider.dart';
+import '../../providers/theme_provider.dart';
+import '../auth/session.dart';
+import '../reservation/my_borrowings_screen.dart';
 import 'change_password_screen.dart';
 import 'edit_profile_screen.dart';
 import 'profile_widgets.dart';
-import '../reservation/my_borrowings_screen.dart';
-import 'package:provider/provider.dart';
-import '../../providers/theme_provider.dart';
 
-class ProfileScreen extends StatefulWidget {
+/// Shows the signed-in user's profile (Firestore users/{uid}) and settings.
+class ProfileScreen extends StatelessWidget {
   const ProfileScreen({super.key});
 
-  @override
-  State<ProfileScreen> createState() => _ProfileScreenState();
-}
-
-class _ProfileScreenState extends State<ProfileScreen> {
-  AppUser _user = mockUser;
-  bool _dueReminders = true;
-
-  Future<void> _editProfile() async {
-    final updated = await Navigator.of(context).push<AppUser>(
-      MaterialPageRoute(builder: (_) => EditProfileScreen(user: _user)),
+  void _editProfile(BuildContext context, AppUser user) {
+    Navigator.of(context).push(
+      MaterialPageRoute<void>(builder: (_) => EditProfileScreen(user: user)),
     );
-    if (updated != null) setState(() => _user = updated);
   }
 
-  void _openChangePassword() {
+  void _openChangePassword(BuildContext context) {
     Navigator.of(context).push(
       MaterialPageRoute<void>(builder: (_) => const ChangePasswordScreen()),
     );
   }
 
   // Screens owned by other team members are linked here once they are merged.
-  void _comingSoon(String feature) {
+  void _comingSoon(BuildContext context, String feature) {
     ScaffoldMessenger.of(context)
       ..hideCurrentSnackBar()
       ..showSnackBar(SnackBar(content: Text('$feature is coming soon.')));
   }
 
-  Future<void> _confirmLogout() async {
+  Future<void> _chooseLanguage(BuildContext context) async {
+    final settings = context.read<SettingsProvider>();
+    final picked = await showDialog<String>(
+      context: context,
+      builder: (dialogContext) => SimpleDialog(
+        title: Text('Language', style: AppTextStyles.heading),
+        children: [
+          for (final language in SettingsProvider.languages)
+            SimpleDialogOption(
+              onPressed: () => Navigator.of(dialogContext).pop(language),
+              child: Row(
+                children: [
+                  Expanded(child: Text(language, style: AppTextStyles.body)),
+                  if (language == settings.language)
+                    Icon(
+                      Icons.check,
+                      color: Theme.of(context).colorScheme.secondary,
+                    ),
+                ],
+              ),
+            ),
+        ],
+      ),
+    );
+    if (picked == null || picked == settings.language) return;
+    await settings.setLanguage(picked);
+    if (!context.mounted) return;
+    ScaffoldMessenger.of(context)
+      ..hideCurrentSnackBar()
+      ..showSnackBar(SnackBar(content: Text('Language set to $picked.')));
+  }
+
+  Future<void> _confirmLogout(BuildContext context) async {
     final confirmed = await showDialog<bool>(
       context: context,
       builder: (dialogContext) => AlertDialog(
@@ -67,16 +93,43 @@ class _ProfileScreenState extends State<ProfileScreen> {
         ],
       ),
     );
-    if (confirmed != true || !mounted) return;
-    Navigator.of(context).pushAndRemoveUntil(
-      MaterialPageRoute<void>(builder: (_) => const LoginScreen()),
-      (route) => false,
+    if (confirmed != true || !context.mounted) return;
+    await context.read<AuthProvider>().signOut();
+    if (!context.mounted) return;
+    await reloadUserData(context); // clears the previous user's data
+    if (!context.mounted) return;
+    goToLogin(context);
+  }
+
+  /// Asks for the password, then deletes the profile and the account.
+  Future<void> _deleteAccount(BuildContext context) async {
+    final password = await showDialog<String>(
+      context: context,
+      builder: (_) => const _DeleteAccountDialog(),
     );
+    if (password == null || !context.mounted) return;
+
+    final error = await context.read<AuthProvider>().deleteAccount(password);
+    if (!context.mounted) return;
+    final messenger = ScaffoldMessenger.of(context);
+    messenger.hideCurrentSnackBar();
+    if (error != null) {
+      messenger.showSnackBar(SnackBar(content: Text(error)));
+      return;
+    }
+    await reloadUserData(context); // clears the deleted user's data
+    if (!context.mounted) return;
+    messenger.showSnackBar(
+      const SnackBar(content: Text('Your account has been deleted.')),
+    );
+    goToLogin(context);
   }
 
   @override
   Widget build(BuildContext context) {
     final colors = Theme.of(context).colorScheme;
+    final auth = context.watch<AuthProvider>();
+    final settings = context.watch<SettingsProvider>();
 
     return Scaffold(
       appBar: AppBar(
@@ -90,7 +143,10 @@ class _ProfileScreenState extends State<ProfileScreen> {
         child: ListView(
           padding: const EdgeInsets.all(AppSpacing.screenPadding),
           children: [
-            _ProfileHeader(user: _user, onEdit: _editProfile),
+            _ProfileSection(
+              auth: auth,
+              onEdit: (user) => _editProfile(context, user),
+            ),
             const SectionLabel('Account'),
             SettingsCard(
               children: [
@@ -104,12 +160,12 @@ class _ProfileScreenState extends State<ProfileScreen> {
                 SettingsTile(
                   icon: Icons.meeting_room_outlined,
                   label: 'My Room Reservations',
-                  onTap: () => _comingSoon('My Room Reservations'),
+                  onTap: () => _comingSoon(context, 'My Room Reservations'),
                 ),
                 SettingsTile(
                   icon: Icons.lock_outline,
                   label: 'Change Password',
-                  onTap: _openChangePassword,
+                  onTap: () => _openChangePassword(context),
                 ),
               ],
             ),
@@ -119,15 +175,16 @@ class _ProfileScreenState extends State<ProfileScreen> {
                 SettingsTile(
                   icon: Icons.notifications_none,
                   label: 'Notifications',
-                  onTap: () => _comingSoon('Notifications'),
+                  onTap: () => _comingSoon(context, 'Notifications'),
                 ),
                 SettingsTile(
                   icon: Icons.alarm,
                   label: 'Due date reminders',
                   trailing: Switch(
-                    value: _dueReminders,
+                    value: settings.dueReminders,
                     activeTrackColor: colors.primary,
-                    onChanged: (value) => setState(() => _dueReminders = value),
+                    onChanged: (value) =>
+                        context.read<SettingsProvider>().setDueReminders(value),
                   ),
                 ),
                 SettingsTile(
@@ -142,8 +199,8 @@ class _ProfileScreenState extends State<ProfileScreen> {
                 SettingsTile(
                   icon: Icons.translate,
                   label: 'Language',
-                  trailingText: 'English',
-                  onTap: () => _comingSoon('Language selection'),
+                  trailingText: settings.language,
+                  onTap: () => _chooseLanguage(context),
                 ),
               ],
             ),
@@ -153,7 +210,7 @@ class _ProfileScreenState extends State<ProfileScreen> {
                 SettingsTile(
                   icon: Icons.help_outline,
                   label: 'Help & FAQ',
-                  onTap: () => _comingSoon('Help & FAQ'),
+                  onTap: () => _comingSoon(context, 'Help & FAQ'),
                 ),
                 const SettingsTile(
                   icon: Icons.info_outline,
@@ -167,7 +224,7 @@ class _ProfileScreenState extends State<ProfileScreen> {
             SizedBox(
               width: double.infinity,
               child: OutlinedButton(
-                onPressed: _confirmLogout,
+                onPressed: () => _confirmLogout(context),
                 style: OutlinedButton.styleFrom(
                   minimumSize: const Size.fromHeight(AppSpacing.minTapHeight),
                   foregroundColor: colors.error,
@@ -179,11 +236,61 @@ class _ProfileScreenState extends State<ProfileScreen> {
                 child: Text('Log out', style: AppTextStyles.button),
               ),
             ),
+            const SizedBox(height: AppSpacing.sm),
+            Center(
+              child: TextButton(
+                onPressed: () => _deleteAccount(context),
+                child: Text(
+                  'Delete account',
+                  style: AppTextStyles.body.copyWith(color: colors.error),
+                ),
+              ),
+            ),
             const SizedBox(height: AppSpacing.md),
           ],
         ),
       ),
     );
+  }
+}
+
+/// Profile card with its three states: loading, error (with Try Again)
+/// and the loaded profile.
+class _ProfileSection extends StatelessWidget {
+  const _ProfileSection({required this.auth, required this.onEdit});
+
+  final AuthProvider auth;
+  final ValueChanged<AppUser> onEdit;
+
+  @override
+  Widget build(BuildContext context) {
+    final profile = auth.profile;
+
+    if (auth.isLoading && profile == null) {
+      return const Padding(
+        padding: EdgeInsets.all(AppSpacing.lg),
+        child: Center(child: CircularProgressIndicator()),
+      );
+    }
+
+    if (profile == null) {
+      return Column(
+        children: [
+          Text(
+            auth.error ?? 'Could not load your profile.',
+            style: AppTextStyles.body,
+            textAlign: TextAlign.center,
+          ),
+          const SizedBox(height: AppSpacing.sm),
+          TextButton(
+            onPressed: () => context.read<AuthProvider>().loadProfile(),
+            child: const Text('Try Again'),
+          ),
+        ],
+      );
+    }
+
+    return _ProfileHeader(user: profile, onEdit: () => onEdit(profile));
   }
 }
 
@@ -216,7 +323,7 @@ class _ProfileHeader extends StatelessWidget {
                 crossAxisAlignment: CrossAxisAlignment.start,
                 children: [
                   Text(
-                    user.fullName,
+                    user.fullName.isEmpty ? 'Add your name' : user.fullName,
                     style: AppTextStyles.heading,
                     maxLines: 1,
                     overflow: TextOverflow.ellipsis,
@@ -248,6 +355,74 @@ class _ProfileHeader extends StatelessWidget {
           ],
         ),
       ),
+    );
+  }
+}
+
+/// Confirmation dialog for deleting the account. Returns the entered
+/// password, or null when the user cancels.
+class _DeleteAccountDialog extends StatefulWidget {
+  const _DeleteAccountDialog();
+
+  @override
+  State<_DeleteAccountDialog> createState() => _DeleteAccountDialogState();
+}
+
+class _DeleteAccountDialogState extends State<_DeleteAccountDialog> {
+  final _passwordController = TextEditingController();
+  String? _error;
+
+  @override
+  void dispose() {
+    _passwordController.dispose();
+    super.dispose();
+  }
+
+  void _confirm() {
+    if (_passwordController.text.isEmpty) {
+      setState(() => _error = 'Password is required');
+      return;
+    }
+    Navigator.of(context).pop(_passwordController.text);
+  }
+
+  @override
+  Widget build(BuildContext context) {
+    final colors = Theme.of(context).colorScheme;
+
+    return AlertDialog(
+      title: Text('Delete account?', style: AppTextStyles.heading),
+      content: SingleChildScrollView(
+        child: Column(
+          mainAxisSize: MainAxisSize.min,
+          crossAxisAlignment: CrossAxisAlignment.start,
+          children: [
+            Text(
+              'Your profile and saved data will be permanently deleted. '
+              'Enter your password to confirm.',
+              style: AppTextStyles.body,
+            ),
+            const SizedBox(height: AppSpacing.md),
+            AppTextField(
+              label: 'Password',
+              hint: '••••••••',
+              controller: _passwordController,
+              obscureText: true,
+              errorText: _error,
+            ),
+          ],
+        ),
+      ),
+      actions: [
+        TextButton(
+          onPressed: () => Navigator.of(context).pop(),
+          child: const Text('Cancel'),
+        ),
+        TextButton(
+          onPressed: _confirm,
+          child: Text('Delete', style: TextStyle(color: colors.error)),
+        ),
+      ],
     );
   }
 }

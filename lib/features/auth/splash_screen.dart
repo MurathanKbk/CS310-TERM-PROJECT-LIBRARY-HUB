@@ -1,11 +1,12 @@
-import 'dart:async';
-
 import 'package:flutter/material.dart';
+import 'package:provider/provider.dart';
 
 import '../../core/theme/app_spacing.dart';
 import '../../core/theme/app_text_styles.dart';
 import '../../core/widgets/app_logo.dart';
+import '../../providers/auth_provider.dart';
 import 'login_screen.dart';
+import 'session.dart';
 
 class SplashScreen extends StatefulWidget {
   const SplashScreen({super.key});
@@ -15,26 +16,29 @@ class SplashScreen extends StatefulWidget {
 }
 
 class _SplashScreenState extends State<SplashScreen> {
-  Timer? _timer;
-
   @override
   void initState() {
     super.initState();
-    // Show the splash for 2 seconds, then open the login screen.
-    _timer = Timer(const Duration(seconds: 2), _goToLogin);
+    _decideStart();
   }
 
-  void _goToLogin() {
+  /// Shows the splash for at least 1.5 seconds while Firebase restores the
+  /// saved session, then opens Home if the user is still signed in,
+  /// otherwise Login.
+  Future<void> _decideStart() async {
+    final auth = context.read<AuthProvider>();
+    await Future.wait([
+      Future<void>.delayed(const Duration(milliseconds: 1500)),
+      auth.ready.timeout(const Duration(seconds: 10), onTimeout: () {}),
+    ]);
     if (!mounted) return;
-    Navigator.of(context).pushReplacement(
-      MaterialPageRoute<void>(builder: (_) => const LoginScreen()),
-    );
-  }
-
-  @override
-  void dispose() {
-    _timer?.cancel();
-    super.dispose();
+    if (auth.isLoggedIn) {
+      goToApp(context);
+    } else {
+      Navigator.of(context).pushReplacement(
+        MaterialPageRoute<void>(builder: (_) => const LoginScreen()),
+      );
+    }
   }
 
   @override
