@@ -50,8 +50,9 @@ class RoomService {
     final roomRef = _rooms.doc(room.id);
     return _db.runTransaction((tx) async {
       final data = (await tx.get(roomRef)).data();
-      if (data == null)
+      if (data == null) {
         throw const BookingException('This room no longer exists.');
+      }
       final latest = Room.fromMap(data, id: room.id);
       if (previous != null) {
         _checkOwner((await tx.get(ref)).data(), uid, previous, room.id);

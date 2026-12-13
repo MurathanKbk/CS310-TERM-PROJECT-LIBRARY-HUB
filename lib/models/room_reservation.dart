@@ -55,8 +55,9 @@ class RoomReservation {
     String? exceptId,
     required DateTime now,
   }) {
-    if (!end.isAfter(start))
+    if (!end.isAfter(start)) {
       return 'The end time must be after the start time.';
+    }
     if (start.isBefore(now)) return 'Choose a start time in the future.';
     if (start.year != end.year ||
         start.month != end.month ||

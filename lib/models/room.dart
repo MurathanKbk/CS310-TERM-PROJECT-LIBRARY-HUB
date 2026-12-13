@@ -16,8 +16,9 @@ class RoomSlot {
         end is! int ||
         start < 0 ||
         end <= start ||
-        end > 8640000000000000)
+        end > 8640000000000000) {
       return null;
+    }
     return RoomSlot(
       DateTime.fromMillisecondsSinceEpoch(start),
       DateTime.fromMillisecondsSinceEpoch(end),
