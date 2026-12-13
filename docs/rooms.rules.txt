@@ -1,0 +1,57 @@
+// Room section only. Merge inside match /databases/{database}/documents.
+// Replace any global test-mode allow rule when ALL team sections are ready.
+// This is not a replacement for the book, borrowing or profile rules.
+
+function roomSignedIn() {
+  return request.auth != null;
+}
+
+function slotMatches(roomId, rid, booking) {
+  let room = getAfter(/databases/$(database)/documents/rooms/$(roomId)).data;
+  return room.lastChange == rid && room.busy[rid] == {
+    'start': booking.start, 'end': booking.end
+  };
+}
+
+function validReservation(rid) {
+  let b = request.resource.data;
+  return b.keys().hasOnly(['roomId', 'roomName', 'userId', 'start', 'end', 'createdAt'])
+    && b.userId == request.auth.uid && b.roomId is string
+    && b.roomName == get(/databases/$(database)/documents/rooms/$(b.roomId)).data.name
+    && b.start is int && b.end is int && b.start >= request.time.toMillis()
+    && b.end > b.start && b.end - b.start <= 7200000
+    && slotMatches(b.roomId, rid, b);
+}
+
+match /room_reservations/{rid} {
+  allow read: if roomSignedIn() && resource.data.userId == request.auth.uid;
+  allow create: if roomSignedIn() && validReservation(rid)
+    && request.resource.data.createdAt == request.time;
+  allow update: if roomSignedIn() && resource.data.userId == request.auth.uid
+    && request.resource.data.diff(resource.data).affectedKeys().hasOnly(['roomName','start','end'])
+    && validReservation(rid);
+  allow delete: if roomSignedIn() && resource.data.userId == request.auth.uid
+    && !(rid in getAfter(/databases/$(database)/documents/rooms/$(resource.data.roomId)).data.busy);
+}
+
+function validSlotChange(roomId) {
+  let newRoom = request.resource.data;
+  let rid = newRoom.lastChange;
+  let path = /databases/$(database)/documents/room_reservations/$(rid);
+  return rid is string && newRoom.busy is map
+    && newRoom.diff(resource.data).affectedKeys().hasOnly(['busy','lastChange'])
+    && newRoom.busy.diff(resource.data.get('busy', {})).affectedKeys().hasOnly([rid])
+    && ((rid in newRoom.busy
+        && getAfter(path).data.userId == request.auth.uid
+        && getAfter(path).data.roomId == roomId
+        && slotMatches(roomId, rid, getAfter(path).data))
+      || (!(rid in newRoom.busy) && !existsAfter(path)
+        && get(path).data.userId == request.auth.uid
+        && get(path).data.roomId == roomId));
+}
+
+match /rooms/{roomId} {
+  allow read: if roomSignedIn();
+  allow update: if roomSignedIn() && validSlotChange(roomId);
+  // Room creation and removal are console operations.
+}
