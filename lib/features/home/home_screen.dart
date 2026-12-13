@@ -1,24 +1,26 @@
 import 'package:flutter/material.dart';
+
 import '../../core/theme/app_spacing.dart';
 import '../../core/theme/app_text_styles.dart';
 import '../../core/widgets/app_text_field.dart';
 import '../../core/widgets/book_card.dart';
+
 import 'package:provider/provider.dart';
+
 import '../../providers/book_provider.dart';
 import '../../models/book.dart';
+import '../../models/room_reservation.dart';
 import '../books/book_details_screen.dart';
 import '../books/books_screen.dart';
 import '../notifications/notifications_screen.dart';
 import '../rooms/room_booking_format.dart';
-import '../rooms/room_bookings.dart';
-import '../rooms/room_reservation_card.dart';
+import '../../providers/room_provider.dart';
+import '../rooms/room_status.dart';
 import '../rooms/room_reservations_screen.dart';
 import '../rooms/rooms_screen.dart';
 
 class HomeScreen extends StatefulWidget {
-  const HomeScreen({super.key, this.bookings});
-
-  final RoomBookings? bookings;
+  const HomeScreen({super.key});
 
   @override
   State<HomeScreen> createState() => _HomeScreenState();
@@ -26,14 +28,14 @@ class HomeScreen extends StatefulWidget {
 
 class _HomeScreenState extends State<HomeScreen> {
   // Kopya liste: X'e basinca sadece ekrandaki liste degisir.
-  final Set<String>_dismissed = {};
+  final Set<String> _dismissed = {};
   List<Book> get _dueSoon => context
       .read<BookProvider>()
       .books
       .where((b) => !b.isAvailable && !_dismissed.contains(b.id))
       .toList();
 
-  void _remove (Book book) => setState(() => _dismissed.add(book.id));
+  void _remove(Book book) => setState(() => _dismissed.add(book.id));
 
   void _openBooks(String query) => Navigator.of(context).push(
     MaterialPageRoute<void>(
@@ -42,9 +44,9 @@ class _HomeScreenState extends State<HomeScreen> {
     ),
   );
 
-  void _openNotifications(RoomBookings bookings) => Navigator.of(context).push(
+  void _openNotifications() => Navigator.of(context).push(
     MaterialPageRoute<void>(
-      builder: (_) => NotificationsScreen(books: _dueSoon, bookings: bookings),
+      builder: (_) => NotificationsScreen(books: _dueSoon),
     ),
   );
 
@@ -52,7 +54,14 @@ class _HomeScreenState extends State<HomeScreen> {
   Widget build(BuildContext context) {
     final provider = context.watch<BookProvider>();
     final colors = Theme.of(context).colorScheme;
-    final roomBookings = widget.bookings ?? demoRoomBookings;
+    final roomBookings = context.watch<RoomProvider>();
+    final now = DateTime.now();
+    final upcoming = roomBookings.error == null
+        ? roomBookings.upcomingReservations(now)
+        : <RoomReservation>[];
+    final todayBookings = upcoming
+        .where((b) => DateUtils.isSameDay(b.startsAt, now))
+        .toList();
 
     return Scaffold(
       body: SafeArea(
@@ -78,21 +87,15 @@ class _HomeScreenState extends State<HomeScreen> {
                 IconButton(
                   tooltip: 'Notifications',
                   icon: const Icon(Icons.notifications_outlined),
-                  onPressed: () => _openNotifications(roomBookings),
+                  onPressed: _openNotifications,
                 ),
               ],
             ),
             const SizedBox(height: AppSpacing.md),
-            ListenableBuilder(
-              listenable: roomBookings,
-              builder: (context, _) {
-                final now = DateTime.now();
-                final upcoming = roomBookings.upcomingReservations(now);
-                final today = upcoming.where(
-                  (booking) => DateUtils.isSameDay(booking.startsAt, now),
-                );
+            Builder(
+              builder: (context) {
                 final due = _dueSoon.where((book) => book.dueDate != null);
-                final booking = today.firstOrNull;
+                final booking = todayBookings.firstOrNull;
                 final book = due.firstOrNull;
                 if (booking == null && book == null) {
                   return const SizedBox.shrink();
@@ -115,7 +118,7 @@ class _HomeScreenState extends State<HomeScreen> {
                         style: AppTextStyles.body,
                       ),
                       trailing: const Icon(Icons.chevron_right),
-                      onTap: () => _openNotifications(roomBookings),
+                      onTap: _openNotifications,
                     ),
                   ),
                 );
@@ -142,10 +145,7 @@ class _HomeScreenState extends State<HomeScreen> {
                   ),
                   onPressed: () => Navigator.of(context).push(
                     MaterialPageRoute<void>(
-                      builder: (_) => RoomsScreen(
-                        bookings: roomBookings,
-                        showBackButton: true,
-                      ),
+                      builder: (_) => const RoomsScreen(showBackButton: true),
                     ),
                   ),
                   child: const Text('Browse Rooms', style: AppTextStyles.body),
@@ -156,8 +156,8 @@ class _HomeScreenState extends State<HomeScreen> {
             Text('Due soon', style: AppTextStyles.heading),
             const SizedBox(height: AppSpacing.sm),
             if (provider.isLoading)
-              const Center(child : CircularProgressIndicator())
-            else if (provider.error !=null)
+              const Center(child: CircularProgressIndicator())
+            else if (provider.error != null)
               Text(provider.error!, style: AppTextStyles.body)
             else if (_dueSoon.isEmpty)
               Text('Nothing due soon', style: AppTextStyles.body),
@@ -177,49 +177,15 @@ class _HomeScreenState extends State<HomeScreen> {
             const SizedBox(height: AppSpacing.md),
             Text("Today's room booking", style: AppTextStyles.heading),
             const SizedBox(height: AppSpacing.sm),
-            ListenableBuilder(
-              listenable: roomBookings,
-              builder: (context, _) {
-                final today = DateTime.now();
-                final reservations =
-                    roomBookings.reservations
-                        .where(
-                          (booking) =>
-                              DateUtils.isSameDay(booking.startsAt, today),
-                        )
-                        .toList()
-                      ..sort((a, b) => a.startsAt.compareTo(b.startsAt));
-                return Column(
-                  crossAxisAlignment: CrossAxisAlignment.stretch,
-                  children: [
-                    if (reservations.isEmpty)
-                      const Text(
-                        'No room bookings today.',
-                        style: AppTextStyles.body,
-                      ),
-                    for (final reservation in reservations) ...[
-                      RoomReservationCard(
-                        reservation: reservation,
-                        onTap: () => Navigator.of(context).push(
-                          MaterialPageRoute<void>(
-                            builder: (_) => RoomReservationDetailsScreen(
-                              reservation: reservation,
-                              bookings: roomBookings,
-                            ),
-                          ),
-                        ),
-                        onCancel: () => confirmRoomCancellation(
-                          context,
-                          roomBookings,
-                          reservation,
-                        ),
-                      ),
-                      const SizedBox(height: AppSpacing.sm),
-                    ],
-                  ],
-                );
-              },
-            ),
+            if (roomBookings.isLoading || roomBookings.error != null)
+              const RoomStatus()
+            else if (todayBookings.isEmpty)
+              const Text('No room bookings today.', style: AppTextStyles.body)
+            else
+              for (final booking in todayBookings) ...[
+                BookingTile(booking),
+                const SizedBox(height: AppSpacing.sm),
+              ],
           ],
         ),
       ),

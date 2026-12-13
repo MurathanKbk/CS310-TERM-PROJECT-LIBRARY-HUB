@@ -2,23 +2,26 @@ import 'package:flutter/material.dart';
 
 import '../../core/theme/app_spacing.dart';
 import '../../core/theme/app_text_styles.dart';
-import '../../data/mock_books.dart';
+
+import 'package:provider/provider.dart';
+
+import '../../providers/book_provider.dart';
+import '../../providers/room_provider.dart';
 import '../../models/book.dart';
 import '../books/book_details_screen.dart';
 import '../rooms/room_booking_format.dart';
-import '../rooms/room_bookings.dart';
+import '../rooms/room_status.dart';
 import '../rooms/room_reservations_screen.dart';
 
 class NotificationsScreen extends StatelessWidget {
-  const NotificationsScreen({super.key, this.books = mockBooks, this.bookings});
+  const NotificationsScreen({super.key, this.books});
 
-  final Iterable<Book> books;
-  final RoomBookings? bookings;
+  final Iterable<Book>? books;
 
   @override
   Widget build(BuildContext context) {
-    final roomBookings = bookings ?? demoRoomBookings;
-    final dueBooks = books
+    final roomBookings = context.watch<RoomProvider>();
+    final dueBooks = (books ?? context.watch<BookProvider>().books)
         .where((book) => !book.isAvailable && book.dueDate != null)
         .toList();
     return Scaffold(
@@ -27,16 +30,17 @@ class NotificationsScreen extends StatelessWidget {
       ),
       body: SafeArea(
         top: false,
-        child: ListenableBuilder(
-          listenable: roomBookings,
-          builder: (context, _) {
+        child: Builder(
+          builder: (context) {
             final upcoming = roomBookings.upcomingReservations(DateTime.now());
             final localizations = MaterialLocalizations.of(context);
             final colors = Theme.of(context).colorScheme;
             return ListView(
               padding: const EdgeInsets.all(AppSpacing.screenPadding),
               children: [
-                if (dueBooks.isEmpty && upcoming.isEmpty)
+                if (roomBookings.isLoading || roomBookings.error != null)
+                  const RoomStatus()
+                else if (dueBooks.isEmpty && upcoming.isEmpty)
                   const Text(
                     'You have no notifications.',
                     style: AppTextStyles.body,
@@ -60,33 +64,32 @@ class NotificationsScreen extends StatelessWidget {
                       ),
                     ),
                   ),
-                for (final booking in upcoming)
-                  Card(
-                    child: ListTile(
-                      leading: Icon(
-                        Icons.event_available,
-                        color: colors.tertiary,
-                      ),
-                      title: const Text(
-                        'Room booking',
-                        style: AppTextStyles.heading,
-                      ),
-                      subtitle: Text(
-                        '${booking.room.name}\n'
-                        '${localizations.formatMediumDate(booking.startsAt)} · '
-                        '${formatRoomTimeRange(context, booking.startsAt, booking.endsAt)}',
-                        style: AppTextStyles.body,
-                      ),
-                      onTap: () => Navigator.of(context).push(
-                        MaterialPageRoute<void>(
-                          builder: (_) => RoomReservationDetailsScreen(
-                            reservation: booking,
-                            bookings: roomBookings,
+                if (roomBookings.error == null)
+                  for (final booking in upcoming)
+                    Card(
+                      child: ListTile(
+                        leading: Icon(
+                          Icons.event_available,
+                          color: colors.tertiary,
+                        ),
+                        title: const Text(
+                          'Room booking',
+                          style: AppTextStyles.heading,
+                        ),
+                        subtitle: Text(
+                          '${booking.room.name}\n'
+                          '${localizations.formatMediumDate(booking.startsAt)} · '
+                          '${formatRoomTimeRange(context, booking.startsAt, booking.endsAt)}',
+                          style: AppTextStyles.body,
+                        ),
+                        onTap: () => Navigator.of(context).push(
+                          MaterialPageRoute<void>(
+                            builder: (_) =>
+                                RoomReservationDetailsScreen(id: booking.id),
                           ),
                         ),
                       ),
                     ),
-                  ),
               ],
             );
           },

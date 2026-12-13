@@ -4,20 +4,21 @@ import '../../core/theme/app_spacing.dart';
 import '../../core/theme/app_text_styles.dart';
 import '../../core/widgets/app_button.dart';
 import '../../core/widgets/app_text_field.dart';
-import '../../models/reservation.dart';
+import '../../models/room_reservation.dart';
 import '../../models/room.dart';
 import 'room_booking_format.dart';
-import 'room_bookings.dart';
+
+import 'package:provider/provider.dart';
+
+import '../../providers/room_provider.dart';
+import 'room_status.dart';
+import '../../services/room_service.dart';
 
 class RoomBookingScreen extends StatefulWidget {
-  const RoomBookingScreen({
-    super.key,
-    required this.room,
-    required this.bookings,
-  });
+  const RoomBookingScreen({super.key, required this.room, this.previous});
 
   final Room room;
-  final RoomBookings bookings;
+  final RoomReservation? previous;
 
   @override
   State<RoomBookingScreen> createState() => _RoomBookingScreenState();
@@ -33,6 +34,24 @@ class _RoomBookingScreenState extends State<RoomBookingScreen> {
   DateTime? _date;
   String? _dateError;
   String? _timeError;
+
+  bool _initialized = false;
+  @override
+  void didChangeDependencies() {
+    super.didChangeDependencies();
+    final previous = widget.previous;
+    if (!_initialized && previous != null) {
+      _date = DateUtils.dateOnly(previous.startsAt);
+      _dateText.text = MaterialLocalizations.of(context)
+          .formatMediumDate(_date!);
+      _timeText.text = formatRoomTimeRange(
+        context,
+        previous.startsAt,
+        previous.endsAt,
+      );
+    }
+    _initialized = true;
+  }
 
   @override
   void dispose() {
@@ -63,6 +82,9 @@ class _RoomBookingScreenState extends State<RoomBookingScreen> {
   }
 
   Future<void> _continueBooking() async {
+    final state = context.read<RoomProvider>();
+    final room = state.roomById(widget.room.id);
+    if (room == null || state.saving) return;
     final date = _date;
     final now = DateTime.now();
     final match = _interval.firstMatch(_timeText.text.trim());
@@ -73,7 +95,7 @@ class _RoomBookingScreenState extends State<RoomBookingScreen> {
       dateError = 'Select a reservation date.';
     } else if (date.isBefore(DateUtils.dateOnly(now))) {
       dateError = 'Choose today or a future date.';
-    } else if (widget.bookings.isBookedAllDay(widget.room, date)) {
+    } else if (room.bookedAllDay(date, exceptId: widget.previous?.id)) {
       dateError = 'This room is booked all day. Choose another date.';
     }
 
@@ -105,15 +127,13 @@ class _RoomBookingScreenState extends State<RoomBookingScreen> {
       int.parse(match[3]!),
       int.parse(match[4]!),
     );
-    if (!end.isAfter(start)) {
-      timeError = 'The end time must be after the start time.';
-    } else if (start.isBefore(now)) {
-      timeError = 'Choose a start time in the future.';
-    } else if (end.difference(start) > RoomBookings.maxDuration) {
-      timeError = 'The maximum booking length is two hours.';
-    } else if (widget.bookings.overlaps(widget.room, start, end)) {
-      timeError = 'This time overlaps another booking. Choose another time.';
-    }
+    timeError = RoomReservation.validate(
+      room,
+      start,
+      end,
+      now: now,
+      exceptId: widget.previous?.id,
+    );
     setState(() {
       _dateError = null;
       _timeError = timeError;
@@ -126,9 +146,12 @@ class _RoomBookingScreenState extends State<RoomBookingScreen> {
     final confirmed = await showDialog<bool>(
       context: context,
       builder: (context) => AlertDialog(
-        title: const Text('Confirm Reservation', style: AppTextStyles.heading),
+        title: Text(
+          widget.previous == null ? 'Confirm Reservation' : 'Confirm Changes',
+          style: AppTextStyles.heading,
+        ),
         content: Text(
-          '${widget.room.name}\n${localizations.formatMediumDate(date)}\n$timeRange',
+          '${room.name}\n${localizations.formatMediumDate(date)}\n$timeRange',
         ),
         actions: [
           TextButton(
@@ -146,50 +169,106 @@ class _RoomBookingScreenState extends State<RoomBookingScreen> {
       ),
     );
     if (!mounted || confirmed != true) return;
-    final reservation = widget.bookings.reserve(widget.room, start, end);
-    if (reservation == null) {
-      setState(
-        () => _timeError =
-            'This time is no longer available. Choose another time.',
+    try {
+      final result = await state.save(
+        room,
+        start,
+        end,
+        previous: widget.previous,
       );
-      return;
+      if (!mounted) return;
+      ScaffoldMessenger.of(context)
+        ..hideCurrentSnackBar()
+        ..showSnackBar(
+          SnackBar(
+            content: Text(
+              widget.previous == null
+                  ? 'Room reserved.'
+                  : 'Reservation updated.',
+            ),
+          ),
+        );
+      Navigator.pop<RoomReservation>(context, result);
+    } on BookingException catch (e) {
+      if (mounted) setState(() => _timeError = e.message);
     }
-    Navigator.pop<Reservation>(context, reservation);
   }
 
   @override
   Widget build(BuildContext context) {
+    final state = context.watch<RoomProvider>();
+    final current = state.roomById(widget.room.id);
+    final busy =
+        current?.busy.entries
+            .where(
+              (e) =>
+                  e.key != widget.previous?.id &&
+                  DateUtils.isSameDay(e.value.startsAt, _date) &&
+                  e.value.endsAt.isAfter(DateTime.now()),
+            )
+            .map((e) => e.value)
+            .toList() ??
+        [];
+    busy.sort((a, b) => a.startsAt.compareTo(b.startsAt));
     return Scaffold(
       appBar: AppBar(
-        title: const Text('Reserve Room', style: AppTextStyles.heading),
+        title: Text(
+          widget.previous == null ? 'Reserve Room' : 'Edit Reservation',
+          style: AppTextStyles.heading,
+        ),
       ),
       body: SafeArea(
         top: false,
-        child: ListView(
-          padding: const EdgeInsets.all(AppSpacing.screenPadding),
-          children: [
-            Text(widget.room.name, style: AppTextStyles.title),
-            const SizedBox(height: AppSpacing.lg),
-            AppTextField(
-              label: 'Reservation Date',
-              hint: 'Select a date',
-              controller: _dateText,
-              readOnly: true,
-              onTap: _pickDate,
-              errorText: _dateError,
-            ),
-            const SizedBox(height: AppSpacing.md),
-            AppTextField(
-              label: 'Time Interval',
-              hint: '17:00 - 19:00',
-              controller: _timeText,
-              errorText: _timeError,
-              onChanged: (_) => setState(() => _timeError = null),
-            ),
-            const SizedBox(height: AppSpacing.lg),
-            AppButton(label: 'Continue', onPressed: _continueBooking),
-          ],
-        ),
+        child: state.isLoading || state.error != null
+            ? const RoomStatus()
+            : current == null
+            ? const Center(child: Text('Room no longer available.'))
+            : ListView(
+                padding: const EdgeInsets.all(AppSpacing.screenPadding),
+                children: [
+                  Text(current.name, style: AppTextStyles.title),
+                  const SizedBox(height: AppSpacing.lg),
+                  AppTextField(
+                    label: 'Reservation Date',
+                    hint: 'Select a date',
+                    controller: _dateText,
+                    readOnly: true,
+                    onTap: state.saving ? null : _pickDate,
+                    errorText: _dateError,
+                  ),
+                  const SizedBox(height: AppSpacing.md),
+                  AppTextField(
+                    label: 'Time Interval',
+                    hint: '17:00 - 19:00',
+                    controller: _timeText,
+                    errorText: _timeError,
+                    onChanged: (_) => setState(() => _timeError = null),
+                  ),
+                  const SizedBox(height: AppSpacing.lg),
+                  if (_date != null) ...[
+                    Text(
+                      busy.isEmpty
+                          ? 'No other bookings for this date.'
+                          : 'Already booked',
+                      style: AppTextStyles.body,
+                    ),
+                    for (final slot in busy)
+                      Text(
+                        formatRoomTimeRange(
+                          context,
+                          slot.startsAt,
+                          slot.endsAt,
+                        ),
+                        style: AppTextStyles.body,
+                      ),
+                    const SizedBox(height: AppSpacing.md),
+                  ],
+                  AppButton(
+                    label: state.saving ? 'Saving...' : 'Continue',
+                    onPressed: state.saving ? null : _continueBooking,
+                  ),
+                ],
+              ),
       ),
     );
   }

@@ -3,7 +3,7 @@ import 'package:flutter/material.dart';
 import '../../core/theme/app_spacing.dart';
 import '../../core/theme/app_text_styles.dart';
 import '../../core/widgets/network_cover.dart';
-import '../../models/reservation.dart';
+import '../../models/room_reservation.dart';
 import 'room_booking_format.dart';
 
 class RoomReservationCard extends StatelessWidget {
@@ -14,9 +14,9 @@ class RoomReservationCard extends StatelessWidget {
     required this.onCancel,
   });
 
-  final Reservation reservation;
+  final RoomReservation reservation;
   final VoidCallback onTap;
-  final VoidCallback onCancel;
+  final VoidCallback? onCancel;
 
   @override
   Widget build(BuildContext context) {
@@ -43,11 +43,13 @@ class RoomReservationCard extends StatelessWidget {
         subtitle: Text('$date\n$time', style: AppTextStyles.body),
         isThreeLine: true,
         onTap: onTap,
-        trailing: IconButton(
-          tooltip: 'Cancel ${reservation.room.name} reservation',
-          onPressed: onCancel,
-          icon: Icon(Icons.close, color: colors.error),
-        ),
+        trailing: onCancel == null
+            ? null
+            : IconButton(
+                tooltip: 'Cancel ${reservation.room.name} reservation',
+                onPressed: onCancel,
+                icon: Icon(Icons.close, color: colors.error),
+              ),
       ),
     );
   }

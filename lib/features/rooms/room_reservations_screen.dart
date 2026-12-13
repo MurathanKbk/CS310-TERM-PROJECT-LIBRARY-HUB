@@ -1,19 +1,24 @@
 import 'package:flutter/material.dart';
+import 'package:provider/provider.dart';
 
 import '../../core/theme/app_spacing.dart';
 import '../../core/theme/app_text_styles.dart';
 import '../../core/widgets/app_button.dart';
 import '../../core/widgets/network_cover.dart';
-import '../../models/reservation.dart';
+import '../../models/room_reservation.dart';
+import '../../providers/room_provider.dart';
+import '../../services/room_service.dart';
 import 'room_booking_format.dart';
-import 'room_bookings.dart';
+import 'room_booking_screen.dart';
 import 'room_reservation_card.dart';
+import 'room_status.dart';
 
 Future<bool> confirmRoomCancellation(
   BuildContext context,
-  RoomBookings bookings,
-  Reservation reservation,
+  RoomReservation reservation,
 ) async {
+  final state = context.read<RoomProvider>();
+  if (state.saving) return false;
   final confirmed = await showDialog<bool>(
     context: context,
     builder: (context) => AlertDialog(
@@ -24,9 +29,6 @@ Future<bool> confirmRoomCancellation(
       content: Text('Cancel your booking for ${reservation.room.name}?'),
       actions: [
         TextButton(
-          style: TextButton.styleFrom(
-            foregroundColor: Theme.of(context).colorScheme.secondary,
-          ),
           onPressed: () => Navigator.pop(context, false),
           child: const Text('Keep Booking'),
         ),
@@ -37,79 +39,97 @@ Future<bool> confirmRoomCancellation(
       ],
     ),
   );
-  if (confirmed != true) return false;
-  bookings.cancel(reservation);
-  return true;
+  if (confirmed != true || !context.mounted) return false;
+  try {
+    await state.cancel(reservation);
+    if (context.mounted) {
+      ScaffoldMessenger.of(context)
+        ..hideCurrentSnackBar()
+        ..showSnackBar(const SnackBar(content: Text('Reservation cancelled.')));
+    }
+    return true;
+  } on BookingException catch (e) {
+    if (context.mounted) {
+      ScaffoldMessenger.of(context)
+          .showSnackBar(SnackBar(content: Text(e.message)));
+    }
+    return false;
+  }
 }
 
-class MyRoomReservationsScreen extends StatelessWidget {
-  const MyRoomReservationsScreen({super.key, this.bookings});
-
-  final RoomBookings? bookings;
+class BookingTile extends StatelessWidget {
+  const BookingTile(this.booking, {super.key});
+  final RoomReservation booking;
 
   @override
   Widget build(BuildContext context) {
-    final roomBookings = bookings ?? demoRoomBookings;
+    final saving = context.select<RoomProvider, bool>((p) => p.saving);
+    return RoomReservationCard(
+      reservation: booking,
+      onTap: () => Navigator.of(context).push(
+        MaterialPageRoute<void>(
+          builder: (_) => RoomReservationDetailsScreen(id: booking.id),
+        ),
+      ),
+      onCancel: saving || !booking.endsAt.isAfter(DateTime.now())
+          ? null
+          : () => confirmRoomCancellation(context, booking),
+    );
+  }
+}
+
+class MyRoomReservationsScreen extends StatelessWidget {
+  const MyRoomReservationsScreen({super.key});
+
+  @override
+  Widget build(BuildContext context) {
+    final state = context.watch<RoomProvider>();
     return Scaffold(
       appBar: AppBar(
         title: const Text('My Room Reservations', style: AppTextStyles.heading),
       ),
       body: SafeArea(
         top: false,
-        child: ListenableBuilder(
-          listenable: roomBookings,
-          builder: (context, _) {
-            final reservations = roomBookings.reservations.toList()
-              ..sort((a, b) => a.startsAt.compareTo(b.startsAt));
-            return ListView(
-              padding: const EdgeInsets.all(AppSpacing.screenPadding),
-              children: [
-                if (reservations.isEmpty)
-                  const Text(
-                    'No room reservations yet.',
-                    style: AppTextStyles.body,
-                  ),
-                for (final reservation in reservations) ...[
-                  RoomReservationCard(
-                    reservation: reservation,
-                    onTap: () => Navigator.of(context).push(
-                      MaterialPageRoute<void>(
-                        builder: (_) => RoomReservationDetailsScreen(
-                          reservation: reservation,
-                          bookings: roomBookings,
-                        ),
-                      ),
+        child: state.isLoading || state.error != null
+            ? const RoomStatus()
+            : ListView(
+                padding: const EdgeInsets.all(AppSpacing.screenPadding),
+                children: [
+                  if (state.reservations.isEmpty)
+                    const Text(
+                      'No room reservations yet.',
+                      style: AppTextStyles.body,
                     ),
-                    onCancel: () => confirmRoomCancellation(
-                      context,
-                      roomBookings,
-                      reservation,
-                    ),
-                  ),
-                  const SizedBox(height: AppSpacing.sm),
+                  for (final booking in state.reservations) ...[
+                    BookingTile(booking),
+                    const SizedBox(height: AppSpacing.sm),
+                  ],
                 ],
-              ],
-            );
-          },
-        ),
+              ),
       ),
     );
   }
 }
 
 class RoomReservationDetailsScreen extends StatelessWidget {
-  const RoomReservationDetailsScreen({
-    super.key,
-    required this.reservation,
-    required this.bookings,
-  });
-
-  final Reservation reservation;
-  final RoomBookings bookings;
+  const RoomReservationDetailsScreen({super.key, required this.id});
+  final String id;
 
   @override
   Widget build(BuildContext context) {
-    final colors = Theme.of(context).colorScheme;
+    final state = context.watch<RoomProvider>();
+    final reservation = state.byId(id);
+    final appBar = AppBar(
+      title: const Text('Reservation Details', style: AppTextStyles.heading),
+    );
+    if (state.isLoading || state.error != null || reservation == null) {
+      return Scaffold(
+        appBar: appBar,
+        body: state.isLoading || state.error != null
+            ? const RoomStatus()
+            : const Center(child: Text('Reservation no longer available.')),
+      );
+    }
     final date = MaterialLocalizations.of(context)
         .formatFullDate(reservation.startsAt);
     final time = formatRoomTimeRange(
@@ -119,12 +139,9 @@ class RoomReservationDetailsScreen extends StatelessWidget {
     );
     final now = DateTime.now();
     final isOver = !reservation.endsAt.isAfter(now);
-    final inProgress = !isOver && !reservation.startsAt.isAfter(now);
-    final minutesLeft = reservation.endsAt.difference(now).inMinutes;
+    final minutes = reservation.endsAt.difference(now).inMinutes;
     return Scaffold(
-      appBar: AppBar(
-        title: const Text('Reservation Details', style: AppTextStyles.heading),
-      ),
+      appBar: appBar,
       body: SafeArea(
         top: false,
         child: ListView(
@@ -146,27 +163,50 @@ class RoomReservationDetailsScreen extends StatelessWidget {
             const SizedBox(height: AppSpacing.sm),
             Text(
               isOver ? 'Completed' : 'Reserved to you',
-              style: AppTextStyles.heading.copyWith(color: colors.tertiary),
+              style: AppTextStyles.heading.copyWith(
+                color: Theme.of(context).colorScheme.tertiary,
+              ),
             ),
-            if (inProgress)
+            if (!isOver && !reservation.startsAt.isAfter(now))
               Text(
-                minutesLeft == 0
+                minutes == 0
                     ? 'Less than a minute remaining'
-                    : '$minutesLeft min remaining',
+                    : '$minutes min remaining',
                 style: AppTextStyles.body,
               ),
             const SizedBox(height: AppSpacing.lg),
-            AppButton(
-              label: 'Cancel Reservation',
-              onPressed: () async {
-                final cancelled = await confirmRoomCancellation(
-                  context,
-                  bookings,
-                  reservation,
-                );
-                if (context.mounted && cancelled) Navigator.pop(context);
-              },
-            ),
+            if (reservation.startsAt.isAfter(now)) ...[
+              AppButton(
+                label: 'Edit Reservation',
+                onPressed: state.saving
+                    ? null
+                    : () => Navigator.of(context).push<RoomReservation>(
+                        MaterialPageRoute(
+                          builder: (_) => RoomBookingScreen(
+                            room: reservation.room,
+                            previous: reservation,
+                          ),
+                        ),
+                      ),
+              ),
+              const SizedBox(height: AppSpacing.sm),
+            ],
+            if (!isOver)
+              AppButton(
+                label: 'Cancel Reservation',
+                outlined: true,
+                onPressed: state.saving
+                    ? null
+                    : () async {
+                        final cancelled = await confirmRoomCancellation(
+                          context,
+                          reservation,
+                        );
+                        if (context.mounted && cancelled) {
+                          Navigator.pop(context);
+                        }
+                      },
+              ),
           ],
         ),
       ),

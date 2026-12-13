@@ -10,6 +10,8 @@ import '../../providers/settings_provider.dart';
 import '../../providers/theme_provider.dart';
 import '../auth/session.dart';
 import '../reservation/my_borrowings_screen.dart';
+import '../rooms/room_reservations_screen.dart';
+import '../notifications/notifications_screen.dart';
 import 'change_password_screen.dart';
 import 'edit_profile_screen.dart';
 import 'profile_widgets.dart';
@@ -160,7 +162,9 @@ class ProfileScreen extends StatelessWidget {
                 SettingsTile(
                   icon: Icons.meeting_room_outlined,
                   label: 'My Room Reservations',
-                  onTap: () => _comingSoon(context, 'My Room Reservations'),
+                  onTap: () => Navigator.of(context).push(
+                    MaterialPageRoute<void>(builder: (_) => const MyRoomReservationsScreen()),
+                  ),
                 ),
                 SettingsTile(
                   icon: Icons.lock_outline,
@@ -175,7 +179,9 @@ class ProfileScreen extends StatelessWidget {
                 SettingsTile(
                   icon: Icons.notifications_none,
                   label: 'Notifications',
-                  onTap: () => _comingSoon(context, 'Notifications'),
+                  onTap: () => Navigator.of(context).push(
+                    MaterialPageRoute<void>(builder: (_) => const NotificationsScreen()),
+                  ),
                 ),
                 SettingsTile(
                   icon: Icons.alarm,
