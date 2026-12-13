@@ -1,0 +1,29 @@
+{
+  "project_info": {
+    "project_number": "813518911596",
+    "project_id": "libraryhub-group34",
+    "storage_bucket": "libraryhub-group34.firebasestorage.app"
+  },
+  "client": [
+    {
+      "client_info": {
+        "mobilesdk_app_id": "1:813518911596:android:69ea6b696cfb7ee8298049",
+        "android_client_info": {
+          "package_name": "com.libraryhub.library_hub"
+        }
+      },
+      "oauth_client": [],
+      "api_key": [
+        {
+          "current_key": "AIzaSyAYGzpXt2UtiCnc43C0BYFhkmy-oaEv41o"
+        }
+      ],
+      "services": {
+        "appinvite_service": {
+          "other_platform_oauth_client": []
+        }
+      }
+    }
+  ],
+  "configuration_version": "1"
+}
