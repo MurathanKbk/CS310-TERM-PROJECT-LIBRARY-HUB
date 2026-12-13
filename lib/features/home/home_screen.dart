@@ -1,22 +1,21 @@
 import 'package:flutter/material.dart';
 
+import 'package:provider/provider.dart';
+
 import '../../core/theme/app_spacing.dart';
 import '../../core/theme/app_text_styles.dart';
 import '../../core/widgets/app_text_field.dart';
 import '../../core/widgets/book_card.dart';
-
-import 'package:provider/provider.dart';
-
-import '../../providers/book_provider.dart';
 import '../../models/book.dart';
 import '../../models/room_reservation.dart';
+import '../../providers/book_provider.dart';
+import '../../providers/room_provider.dart';
 import '../books/book_details_screen.dart';
 import '../books/books_screen.dart';
 import '../notifications/notifications_screen.dart';
 import '../rooms/room_booking_format.dart';
-import '../../providers/room_provider.dart';
-import '../rooms/room_status.dart';
 import '../rooms/room_reservations_screen.dart';
+import '../rooms/room_status.dart';
 import '../rooms/rooms_screen.dart';
 
 class HomeScreen extends StatefulWidget {
@@ -46,7 +45,7 @@ class _HomeScreenState extends State<HomeScreen> {
 
   void _openNotifications() => Navigator.of(context).push(
     MaterialPageRoute<void>(
-      builder: (_) => NotificationsScreen(books: _dueSoon),
+      builder: (_) => NotificationsScreen(dismissed: _dismissed),
     ),
   );
 

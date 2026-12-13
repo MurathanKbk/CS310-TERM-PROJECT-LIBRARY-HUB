@@ -1,18 +1,17 @@
 import 'package:flutter/material.dart';
 
+import 'package:provider/provider.dart';
+
 import '../../core/theme/app_spacing.dart';
 import '../../core/theme/app_text_styles.dart';
 import '../../core/widgets/app_button.dart';
 import '../../core/widgets/app_text_field.dart';
-import '../../models/room_reservation.dart';
 import '../../models/room.dart';
-import 'room_booking_format.dart';
-
-import 'package:provider/provider.dart';
-
+import '../../models/room_reservation.dart';
 import '../../providers/room_provider.dart';
-import 'room_status.dart';
 import '../../services/room_service.dart';
+import 'room_booking_format.dart';
+import 'room_status.dart';
 
 class RoomBookingScreen extends StatefulWidget {
   const RoomBookingScreen({super.key, required this.room, this.previous});

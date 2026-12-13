@@ -1,9 +1,10 @@
 import 'package:flutter/material.dart';
+
 import 'package:provider/provider.dart';
 
 import '../../providers/auth_provider.dart';
-import '../../providers/room_provider.dart';
 import '../../providers/follow_provider.dart';
+import '../../providers/room_provider.dart';
 import '../shell/main_shell.dart';
 import 'login_screen.dart';
 

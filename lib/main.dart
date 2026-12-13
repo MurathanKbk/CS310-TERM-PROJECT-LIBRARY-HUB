@@ -1,24 +1,22 @@
-import 'providers/room_provider.dart';
-import 'services/room_service.dart';
-
 import 'package:flutter/material.dart';
+
+import 'package:firebase_core/firebase_core.dart';
 import 'package:provider/provider.dart';
 
 import 'core/theme/app_theme.dart';
 import 'features/auth/splash_screen.dart';
+import 'firebase_options.dart';
 import 'providers/auth_provider.dart';
 import 'providers/book_provider.dart';
-import 'providers/settings_provider.dart';
-import 'services/auth_service.dart';
-import 'services/user_service.dart';
-import 'services/book_service.dart';
-
-import 'package:firebase_core/firebase_core.dart';
-
-import 'firebase_options.dart';
-import 'providers/theme_provider.dart';
 import 'providers/follow_provider.dart';
+import 'providers/room_provider.dart';
+import 'providers/settings_provider.dart';
+import 'providers/theme_provider.dart';
+import 'services/auth_service.dart';
+import 'services/book_service.dart';
 import 'services/follow_service.dart';
+import 'services/room_service.dart';
+import 'services/user_service.dart';
 
 Future<void> main() async {
   WidgetsFlutterBinding.ensureInitialized();

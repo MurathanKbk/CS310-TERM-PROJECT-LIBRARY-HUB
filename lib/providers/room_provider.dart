@@ -149,14 +149,30 @@ class RoomProvider extends ChangeNotifier {
       now: DateTime.now(),
     );
     if (issue != null) throw BookingException(issue);
-    return _service.save(uid, active, start, end, previous: previous);
+    final session = _session;
+    final saved = await _service.save(
+      uid,
+      active,
+      start,
+      end,
+      previous: previous,
+    );
+    // A successful transaction can finish before the query stream emits.
+    // Show the committed record immediately on the details route.
+    if (session == _session) {
+      _mine = [...reservations.where((r) => r.id != saved.id), saved]
+        ..sort((a, b) => a.startsAt.compareTo(b.startsAt));
+    }
+    return saved;
   });
 
   Future<void> cancel(RoomReservation booking) => _write((uid) async {
     if (booking.userId != uid || byId(booking.id) == null) {
       throw const BookingException('This reservation is no longer available.');
     }
+    final session = _session;
     await _service.cancel(uid, booking);
+    if (session == _session) _mine?.removeWhere((r) => r.id == booking.id);
   });
 
   @override

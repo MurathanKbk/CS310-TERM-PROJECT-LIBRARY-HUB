@@ -1,4 +1,5 @@
 import 'package:flutter/material.dart';
+
 import 'package:provider/provider.dart';
 
 import '../../core/theme/app_spacing.dart';
@@ -9,9 +10,9 @@ import '../../providers/auth_provider.dart';
 import '../../providers/settings_provider.dart';
 import '../../providers/theme_provider.dart';
 import '../auth/session.dart';
+import '../notifications/notifications_screen.dart';
 import '../reservation/my_borrowings_screen.dart';
 import '../rooms/room_reservations_screen.dart';
-import '../notifications/notifications_screen.dart';
 import 'change_password_screen.dart';
 import 'edit_profile_screen.dart';
 import 'profile_widgets.dart';

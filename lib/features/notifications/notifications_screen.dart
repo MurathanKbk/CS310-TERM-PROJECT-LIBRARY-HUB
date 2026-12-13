@@ -1,28 +1,32 @@
 import 'package:flutter/material.dart';
 
-import '../../core/theme/app_spacing.dart';
-import '../../core/theme/app_text_styles.dart';
-
 import 'package:provider/provider.dart';
 
+import '../../core/theme/app_spacing.dart';
+import '../../core/theme/app_text_styles.dart';
 import '../../providers/book_provider.dart';
 import '../../providers/room_provider.dart';
-import '../../models/book.dart';
 import '../books/book_details_screen.dart';
 import '../rooms/room_booking_format.dart';
-import '../rooms/room_status.dart';
 import '../rooms/room_reservations_screen.dart';
+import '../rooms/room_status.dart';
 
 class NotificationsScreen extends StatelessWidget {
-  const NotificationsScreen({super.key, this.books});
+  const NotificationsScreen({super.key, this.dismissed = const {}});
 
-  final Iterable<Book>? books;
+  final Set<String> dismissed;
 
   @override
   Widget build(BuildContext context) {
     final roomBookings = context.watch<RoomProvider>();
-    final dueBooks = (books ?? context.watch<BookProvider>().books)
-        .where((book) => !book.isAvailable && book.dueDate != null)
+    final books = context.watch<BookProvider>();
+    final dueBooks = books.books
+        .where(
+          (book) =>
+              !book.isAvailable &&
+              book.dueDate != null &&
+              !dismissed.contains(book.id),
+        )
         .toList();
     return Scaffold(
       appBar: AppBar(
@@ -38,9 +42,19 @@ class NotificationsScreen extends StatelessWidget {
             return ListView(
               padding: const EdgeInsets.all(AppSpacing.screenPadding),
               children: [
+                if (books.isLoading)
+                  const Center(child: CircularProgressIndicator())
+                else if (books.error != null)
+                  TextButton(
+                    onPressed: books.loadBooks,
+                    child: Text(books.error!),
+                  ),
                 if (roomBookings.isLoading || roomBookings.error != null)
                   const RoomStatus()
-                else if (dueBooks.isEmpty && upcoming.isEmpty)
+                else if (!books.isLoading &&
+                    books.error == null &&
+                    dueBooks.isEmpty &&
+                    upcoming.isEmpty)
                   const Text(
                     'You have no notifications.',
                     style: AppTextStyles.body,
