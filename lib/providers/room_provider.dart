@@ -35,8 +35,20 @@ class RoomProvider extends ChangeNotifier {
   void _stop() {
     _session++;
     _timer?.cancel();
-    _roomEvents?.cancel();
-    _bookingEvents?.cancel();
+    // Either stream can fail while the other is being cancelled.
+    unawaited(_cancel(_roomEvents));
+    unawaited(_cancel(_bookingEvents));
+    _roomEvents = null;
+    _bookingEvents = null;
+  }
+
+  Future<void> _cancel(StreamSubscription<dynamic>? subscription) async {
+    try {
+      await subscription?.cancel();
+    } catch (_) {
+      // This session is already invalid. Never report it to the next user.
+      debugPrint('A room listener closed with an error.');
+    }
   }
 
   void retry() => load(_uid);

@@ -1,10 +1,9 @@
 import 'package:flutter/material.dart';
 import 'package:flutter_test/flutter_test.dart';
-import 'package:library_hub/core/theme/app_theme.dart';
-import 'package:library_hub/data/mock_rooms.dart';
-import 'package:library_hub/features/home/home_screen.dart';
-import 'package:library_hub/features/rooms/room_bookings.dart';
-import 'package:library_hub/models/reservation.dart';
+
+import 'room_fixture.dart';
+
+import 'package:library_hub/models/room_reservation.dart';
 
 Future<void> tapAndSettle(WidgetTester tester, Finder finder) async {
   await tester.ensureVisible(finder);
@@ -38,26 +37,19 @@ void main() {
       addTearDown(() => tester.binding.setSurfaceSize(null));
       final now = DateTime.now();
       final tomorrow = DateTime(now.year, now.month, now.day + 1);
-      final room = mockRooms.first;
-      final bookings = RoomBookings(
-        occupiedSlots: [
-          Reservation(
-            id: -1,
-            room: room,
-            startsAt: DateTime(tomorrow.year, tomorrow.month, tomorrow.day, 14),
-            endsAt: DateTime(tomorrow.year, tomorrow.month, tomorrow.day, 16),
-          ),
-        ],
-      );
-      addTearDown(bookings.dispose);
-      await tester.pumpWidget(
-        MaterialApp(
-          theme: AppTheme.light,
-          darkTheme: AppTheme.dark,
-          themeMode: theme,
-          home: HomeScreen(bookings: bookings),
+      final room = testRooms.first;
+      final bookings = setupRooms([
+        RoomReservation(
+          id: 'other',
+          userId: 'them',
+          room: room,
+          startsAt: DateTime(tomorrow.year, tomorrow.month, tomorrow.day, 14),
+          endsAt: DateTime(tomorrow.year, tomorrow.month, tomorrow.day, 16),
         ),
-      );
+      ]);
+
+      await tester.pumpWidget(testApp(bookings, mode: theme));
+      await tester.pumpAndSettle();
 
       await tapAndSettle(tester, find.text('Browse Rooms'));
       await tester.enterText(find.byType(TextField), ' STUDY ROOM 1 ');
@@ -90,6 +82,13 @@ void main() {
       expect(find.text('Reservation Details'), findsOneWidget);
       expect(bookings.reservations.single.room.id, room.id);
 
+      final originalId = bookings.reservations.single.id;
+      await tapAndSettle(tester, find.text('Edit Reservation'));
+      await tester.enterText(find.byType(TextField).last, '17:00 - 18:30');
+      await tapAndSettle(tester, find.text('Continue'));
+      await tapAndSettle(tester, find.text('Confirm'));
+      expect(bookings.reservations.single.id, originalId);
+      expect(find.text('17:00 - 18:30'), findsOneWidget);
       await tester.pageBack();
       await tester.pumpAndSettle();
       await tester.pageBack();
@@ -116,18 +115,20 @@ void main() {
     tester,
   ) async {
     final now = DateTime.now();
-    final room = mockRooms[2];
+    final room = testRooms[2];
     final reservations = [
-      Reservation(
-        id: 1,
+      RoomReservation(
+        id: '1',
+        userId: 'me',
         room: room,
         startsAt: DateUtils.dateOnly(now),
         endsAt: DateTime(now.year, now.month, now.day + 1),
       ),
     ];
-    final bookings = RoomBookings(reservations: reservations);
-    addTearDown(bookings.dispose);
-    await tester.pumpWidget(MaterialApp(home: HomeScreen(bookings: bookings)));
+    final bookings = setupRooms(reservations);
+
+    await tester.pumpWidget(testApp(bookings, mode: ThemeMode.light));
+    await tester.pumpAndSettle();
 
     await tapAndSettle(tester, find.byTooltip('Notifications'));
     expect(find.text('Room booking'), findsOneWidget);
@@ -137,7 +138,7 @@ void main() {
     await tapAndSettle(tester, find.text('Browse Rooms'));
     await tapAndSettle(tester, find.widgetWithText(ChoiceChip, 'Scheduled'));
     expect(find.text(room.name), findsOneWidget);
-    expect(find.text(mockRooms.first.name), findsNothing);
+    expect(find.text(testRooms.first.name), findsNothing);
     await tapAndSettle(tester, find.text(room.name));
     await tapAndSettle(tester, find.text('Reserve'));
     await selectDate(tester, now);
@@ -155,7 +156,7 @@ void main() {
     );
     await tapAndSettle(tester, find.text('Confirm'));
     expect(find.text('No room bookings today.'), findsOneWidget);
-    expect(bookings.isScheduledToday(room, now), isFalse);
+    expect(bookings.roomById(room.id)!.scheduledToday(now), isFalse);
     await tapAndSettle(tester, find.byTooltip('Notifications'));
     expect(find.text('Room booking'), findsNothing);
     expect(tester.takeException(), isNull);
