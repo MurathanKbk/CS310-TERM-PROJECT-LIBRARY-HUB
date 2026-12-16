@@ -1,58 +1,109 @@
 import 'package:flutter/material.dart';
 
+import 'package:provider/provider.dart';
+
 import '../../core/theme/app_spacing.dart';
 import '../../core/theme/app_text_styles.dart';
 import '../../core/widgets/book_card.dart';
-import '../../data/mock_books.dart';
-import '../../models/book.dart';
+import '../../models/borrowing.dart';
+import '../../providers/book_provider.dart';
+import '../../providers/borrowing_provider.dart';
 import '../books/book_details_screen.dart';
+import 'borrowing_actions.dart';
 
-/// Borrowed books as a list of cards. The X on a card returns the book
-/// (removes it from the list) after a confirmation dialog.
-class MyBorrowingsScreen extends StatefulWidget {
+class MyBorrowingsScreen extends StatelessWidget {
   const MyBorrowingsScreen({super.key});
 
-  @override
-  State<MyBorrowingsScreen> createState() => _MyBorrowingsScreenState();
-}
-
-class _MyBorrowingsScreenState extends State<MyBorrowingsScreen> {
-
-  late final List<Book> _borrowed = mockBooks
-      .where((book) => !book.isAvailable)
-      .toList();
-
-  Future<void> _confirmReturn(Book book) async {
-    final confirmed = await showDialog<bool>(
+  Future<void> _showActions(BuildContext context, Borrowing borrowing) {
+    return showModalBottomSheet<void>(
       context: context,
-      builder: (dialogContext) => AlertDialog(
-        title: Text('Return book', style: AppTextStyles.heading),
-        content: Text(
-          'Mark "${book.title}" as returned?',
-          style: AppTextStyles.body,
+      builder: (sheetContext) => SafeArea(
+        child: Column(
+          mainAxisSize: MainAxisSize.min,
+          children: [
+            ListTile(
+              title: Text(borrowing.bookTitle, style: AppTextStyles.heading),
+              subtitle: Text(
+                'Due ${borrowing.dueLabel}',
+                style: AppTextStyles.body,
+              ),
+            ),
+            ListTile(
+              leading: const Icon(Icons.info_outline),
+              title: const Text('View book details'),
+              onTap: () {
+                Navigator.of(sheetContext).pop();
+                final book =
+                    context.read<BookProvider>().bookById(borrowing.bookId) ??
+                    borrowing.toBook();
+                Navigator.of(context).push(
+                  MaterialPageRoute<void>(
+                    builder: (_) => BookDetailsScreen(book: book),
+                  ),
+                );
+              },
+            ),
+            ListTile(
+              leading: const Icon(Icons.update),
+              title: const Text('Extend by $extendDays days'),
+              onTap: () {
+                Navigator.of(sheetContext).pop();
+                extendBorrowing(context, borrowing);
+              },
+            ),
+            ListTile(
+              leading: const Icon(Icons.assignment_return_outlined),
+              title: const Text('Return book'),
+              onTap: () {
+                Navigator.of(sheetContext).pop();
+                returnBorrowing(context, borrowing);
+              },
+            ),
+          ],
         ),
-        actions: [
-          TextButton(
-            onPressed: () => Navigator.of(dialogContext).pop(false),
-            child: const Text('Cancel'),
-          ),
-          FilledButton(
-            onPressed: () => Navigator.of(dialogContext).pop(true),
-            child: const Text('Return'),
-          ),
-        ],
       ),
-    );
-    if (confirmed != true || !mounted) return;
-    setState(() => _borrowed.remove(book));
-    ScaffoldMessenger.of(context).showSnackBar(
-      SnackBar(content: Text('"${book.title}" returned.')),
     );
   }
 
   @override
   Widget build(BuildContext context) {
+    final provider = context.watch<BorrowingProvider>();
     final colors = Theme.of(context).colorScheme;
+
+    Widget body;
+    if (provider.isLoading) {
+      body = const Center(child: CircularProgressIndicator());
+    } else if (provider.error != null) {
+      body = _Message(
+        icon: Icons.error_outline,
+        title: provider.error!,
+        action: TextButton(
+          onPressed: provider.retry,
+          child: const Text('Try again'),
+        ),
+      );
+    } else if (provider.borrowings.isEmpty) {
+      body = const _Message(
+        icon: Icons.menu_book_outlined,
+        title: 'No borrowed books',
+        subtitle: 'Books you reserve will appear here.',
+      );
+    } else {
+      final items = provider.borrowings;
+      body = ListView.separated(
+        padding: const EdgeInsets.all(AppSpacing.screenPadding),
+        itemCount: items.length,
+        separatorBuilder: (_, _) => const SizedBox(height: AppSpacing.sm),
+        itemBuilder: (context, index) {
+          final borrowing = items[index];
+          return BookCard(
+            book: borrowing.toBook(),
+            onTap: () => _showActions(context, borrowing),
+            onRemove: () => returnBorrowing(context, borrowing),
+          );
+        },
+      );
+    }
 
     return Scaffold(
       appBar: AppBar(
@@ -60,49 +111,56 @@ class _MyBorrowingsScreenState extends State<MyBorrowingsScreen> {
         backgroundColor: Theme.of(context).scaffoldBackgroundColor,
         scrolledUnderElevation: 0,
       ),
-      body: _borrowed.isEmpty
-          ? Center(
-        child: Padding(
-          padding: const EdgeInsets.all(AppSpacing.screenPadding),
-          child: Column(
-            mainAxisSize: MainAxisSize.min,
-            children: [
-              Icon(
-                Icons.menu_book_outlined,
-                size: AppSpacing.xl * 2,
-                color: colors.onSurfaceVariant,
-              ),
-              const SizedBox(height: AppSpacing.md),
-              Text('No borrowed books', style: AppTextStyles.heading),
+      body: body,
+    );
+  }
+}
+
+class _Message extends StatelessWidget {
+  const _Message({
+    required this.icon,
+    required this.title,
+    this.subtitle,
+    this.action,
+  });
+
+  final IconData icon;
+  final String title;
+  final String? subtitle;
+  final Widget? action;
+
+  @override
+  Widget build(BuildContext context) {
+    final colors = Theme.of(context).colorScheme;
+    return Center(
+      child: Padding(
+        padding: const EdgeInsets.all(AppSpacing.screenPadding),
+        child: Column(
+          mainAxisSize: MainAxisSize.min,
+          children: [
+            Icon(icon, size: AppSpacing.xl * 2, color: colors.onSurfaceVariant),
+            const SizedBox(height: AppSpacing.md),
+            Text(
+              title,
+              style: AppTextStyles.heading,
+              textAlign: TextAlign.center,
+            ),
+            if (subtitle != null) ...[
               const SizedBox(height: AppSpacing.xs),
               Text(
-                'Books you borrow will appear here.',
+                subtitle!,
                 style: AppTextStyles.body.copyWith(
                   color: colors.onSurfaceVariant,
                 ),
                 textAlign: TextAlign.center,
               ),
             ],
-          ),
+            if (action != null) ...[
+              const SizedBox(height: AppSpacing.sm),
+              action!,
+            ],
+          ],
         ),
-      )
-          : ListView.separated(
-        padding: const EdgeInsets.all(AppSpacing.screenPadding),
-        itemCount: _borrowed.length,
-        separatorBuilder: (_, _) =>
-        const SizedBox(height: AppSpacing.sm),
-        itemBuilder: (context, index) {
-          final book = _borrowed[index];
-          return BookCard(
-            book: book,
-            onTap: () => Navigator.of(context).push(
-              MaterialPageRoute<void>(
-                builder: (_) => BookDetailsScreen(book: book),
-              ),
-            ),
-            onRemove: () => _confirmReturn(book),
-          );
-        },
       ),
     );
   }
