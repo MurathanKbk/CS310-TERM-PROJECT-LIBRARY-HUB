@@ -1,7 +1,11 @@
 import 'package:flutter/material.dart';
+
 import 'package:provider/provider.dart';
 
+import '../../providers/auth_provider.dart';
+import '../../providers/borrowing_provider.dart';
 import '../../providers/follow_provider.dart';
+import '../../providers/room_provider.dart';
 import '../shell/main_shell.dart';
 import 'login_screen.dart';
 
@@ -10,6 +14,9 @@ import 'login_screen.dart';
 /// these providers must load again for the new user.
 /// Add your own provider's load() here (e.g. BorrowingProvider, RoomProvider).
 Future<void> reloadUserData(BuildContext context) async {
+  final uid = context.read<AuthProvider>().uid;
+  context.read<RoomProvider>().load(uid);
+  context.read<BorrowingProvider>().load(uid);
   await context.read<FollowProvider>().load();
 }
 

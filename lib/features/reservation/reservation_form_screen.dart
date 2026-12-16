@@ -1,14 +1,16 @@
 import 'package:flutter/material.dart';
 
+import 'package:provider/provider.dart';
+
 import '../../core/theme/app_spacing.dart';
 import '../../core/theme/app_text_styles.dart';
 import '../../core/widgets/app_button.dart';
 import '../../core/widgets/app_text_field.dart';
 import '../../core/widgets/book_card.dart';
 import '../../models/book.dart';
+import '../../providers/book_provider.dart';
+import '../../providers/borrowing_provider.dart';
 
-/// Reservation form: pickup date + borrow duration.
-/// Validates inline and shows a confirmation dialog on success.
 class ReservationFormScreen extends StatefulWidget {
   const ReservationFormScreen({super.key, required this.book});
 
@@ -23,6 +25,7 @@ class _ReservationFormScreenState extends State<ReservationFormScreen> {
   final _durationController = TextEditingController();
   String? _dateError;
   String? _durationError;
+  DateTime? _pickupDate;
 
   @override
   void dispose() {
@@ -41,6 +44,7 @@ class _ReservationFormScreenState extends State<ReservationFormScreen> {
     );
     if (picked == null) return;
     setState(() {
+      _pickupDate = picked;
       _dateController.text =
       '${picked.day.toString().padLeft(2, '0')}/'
           '${picked.month.toString().padLeft(2, '0')}/${picked.year}';
@@ -91,15 +95,45 @@ class _ReservationFormScreenState extends State<ReservationFormScreen> {
       ),
     );
     if (confirmed != true || !mounted) return;
+    await _save();
+  }
 
-    ScaffoldMessenger.of(context).showSnackBar(
-      SnackBar(content: Text('"${widget.book.title}" reserved.')),
+  Future<void> _save() async {
+    final pickup = _pickupDate;
+    final days = int.tryParse(_durationController.text.trim());
+    if (pickup == null || days == null) return;
+
+    final messenger = ScaffoldMessenger.of(context);
+    final navigator = Navigator.of(context);
+    final books = context.read<BookProvider>();
+    final borrowings = context.read<BorrowingProvider>();
+
+    final error = await borrowings.borrow(widget.book, pickup, days);
+    if (error != null) {
+      messenger.showSnackBar(SnackBar(content: Text(error)));
+      return;
+    }
+    final saved = borrowings.borrowings.lastWhere(
+      (b) => b.bookId == widget.book.id,
     );
-    Navigator.of(context).pop();
+    await books.setStatus(
+      widget.book.id,
+      BookStatus.borrowed,
+      dueDate: saved.dueLabel,
+    );
+    messenger.showSnackBar(
+      SnackBar(
+        content: Text(
+          '"${widget.book.title}" reserved. Due ${saved.dueLabel}.',
+        ),
+      ),
+    );
+    if (mounted) navigator.pop();
   }
 
   @override
   Widget build(BuildContext context) {
+    final saving = context.watch<BorrowingProvider>().isSaving;
     return Scaffold(
       appBar: AppBar(
         title: Text('Reserve Book', style: AppTextStyles.heading),
@@ -131,7 +165,10 @@ class _ReservationFormScreenState extends State<ReservationFormScreen> {
             },
           ),
           const SizedBox(height: AppSpacing.xl),
-          AppButton(label: 'Continue', onPressed: _submit),
+          AppButton(
+            label: saving ? 'Saving...' : 'Continue',
+            onPressed: saving ? null : _submit,
+          ),
         ],
       ),
     );

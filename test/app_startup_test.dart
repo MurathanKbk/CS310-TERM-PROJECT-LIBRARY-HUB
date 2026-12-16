@@ -1,13 +1,17 @@
 import 'package:flutter/material.dart';
+
 import 'package:flutter_test/flutter_test.dart';
+
 import 'package:library_hub/features/auth/splash_screen.dart';
 import 'package:library_hub/features/home/home_screen.dart';
 import 'package:library_hub/features/rooms/rooms_screen.dart';
 import 'package:library_hub/main.dart';
 
+import 'room_fixture.dart';
+
 void main() {
   testWidgets('Splash and login lead to room booking', (tester) async {
-    await tester.pumpWidget(const LibraryHubApp());
+    await tester.pumpWidget(testApp(setupRooms(), app: const LibraryHubApp()));
     expect(find.byType(SplashScreen), findsOneWidget);
     await tester.pump(const Duration(seconds: 2));
     await tester.pumpAndSettle();

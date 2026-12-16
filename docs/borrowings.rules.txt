@@ -1,0 +1,10 @@
+match /users/{uid}/borrowings/{borrowingId} {
+  allow read, delete: if request.auth != null && request.auth.uid == uid;
+  allow create, update: if request.auth != null && request.auth.uid == uid
+    && request.resource.data.keys().hasOnly([
+      'bookId', 'bookTitle', 'bookAuthor', 'coverUrl',
+      'borrowedAt', 'pickupDate', 'dueDate'
+    ])
+    && request.resource.data.bookId is string
+    && request.resource.data.dueDate is string;
+}

@@ -23,24 +23,51 @@ Android device ID shown by `flutter devices`.
 
 ## Verify the room flow
 
-After the splash screen, log in with a sample email such as `demo@example.com`
-and any non-empty sample password. The Step 2.2 login checks input locally.
-From Home, tap **Browse Rooms**. Open a room, tap **Reserve**, select a date,
-and enter a time interval in 24-hour format (for example, `17:00 - 19:00`).
-Confirm the reservation, then open **My Room Reservations** to review or cancel
-it. To view reminders, tap the bell on Home.
+Use the test account in the group PDF or sign up with a university email.
+Open **Browse Rooms**, choose a room and tap **Reserve**. Pick a future date
+and enter a 24-hour range such as `17:00 - 19:00`. The form shows booked
+times on that day. Confirm, open **Edit Reservation**, then change the time.
+Reopen the app and check **Profile > My Room Reservations**. Cancel the
+booking to free the time. The bell shows upcoming bookings. Home shows
+today's active and upcoming reservations. A second account should see the
+occupied times without seeing the first user's personal list.
 
 ```sh
 dart analyze lib test
 flutter test
 ```
 
-Step 2.2 uses sample data. Room reservations are kept for the current app
-session. Network book covers fall back to placeholders when a cover is unavailable.
+The automated tests substitute an in-memory database at the Firestore boundary.
+They do not require credentials or change live records.
+
+## Room data
+
+The four rooms were added once in the Firebase console. For a new database
+create documents `rooms/1` through `rooms/4` with a string field `name`
+(e.g. `Study Room 1`). Never overwrite the room documents to reseed them.
+
+- `rooms/{roomId}` holds the name and a map named `busy`. Each map entry
+  uses a random reservation ID and contains only the start and end in
+  milliseconds since the Unix epoch. The map is created on first booking.
+- `room_reservations/{id}` holds `userId`, `roomId`, `roomName`, `start`,
+  `end` and a server timestamp `createdAt`. The reservation query filters
+  by the signed-in user's UID. No manual composite index is required.
+- `RoomService` checks the latest room in a transaction. Editing replaces
+  the same slot, and cancelling removes the private record and busy interval
+  together. Concurrent changes to the room cause Firestore to retry.
+- `RoomProvider` listens to both collections and clears subscriptions and
+  personal data when sessions change. All room screens use typed models.
+
+The coordinator can merge [the room rules](docs/rooms.rules.txt) with the
+other features' rules and test them before publishing. A broad test-mode rule
+would override the restrictions. These rules check ownership and the paired
+writes. Conflict detection for arbitrary time intervals runs in the app's
+transaction. The rules alone do not enforce overlap checks on custom clients.
 
 ## Data source and setup (Step 3)
 
-- **Data source:** Cloud Firestore (`books`, `users/{uid}/followed_books`).
+- **Data source:** Cloud Firestore (`books`, `users/{uid}`, `users/{uid}/followed_books`,
+  `rooms`, `room_reservations`).
   Authentication uses Firebase Authentication with email and password.
 - **Firebase project:** `libraryhub-group34`. The config files are in the
   repository (`lib/firebase_options.dart`, `android/app/google-services.json`,
