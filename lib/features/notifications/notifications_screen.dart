@@ -5,6 +5,7 @@ import 'package:provider/provider.dart';
 import '../../core/theme/app_spacing.dart';
 import '../../core/theme/app_text_styles.dart';
 import '../../providers/book_provider.dart';
+import '../../providers/borrowing_provider.dart';
 import '../../providers/room_provider.dart';
 import '../books/book_details_screen.dart';
 import '../rooms/room_booking_format.dart';
@@ -12,22 +13,13 @@ import '../rooms/room_reservations_screen.dart';
 import '../rooms/room_status.dart';
 
 class NotificationsScreen extends StatelessWidget {
-  const NotificationsScreen({super.key, this.dismissed = const {}});
-
-  final Set<String> dismissed;
+  const NotificationsScreen({super.key});
 
   @override
   Widget build(BuildContext context) {
     final roomBookings = context.watch<RoomProvider>();
-    final books = context.watch<BookProvider>();
-    final dueBooks = books.books
-        .where(
-          (book) =>
-              !book.isAvailable &&
-              book.dueDate != null &&
-              !dismissed.contains(book.id),
-        )
-        .toList();
+    final books = context.watch<BorrowingProvider>();
+    final dueBooks = books.borrowings;
     return Scaffold(
       appBar: AppBar(
         title: const Text('Notifications', style: AppTextStyles.heading),
@@ -46,7 +38,7 @@ class NotificationsScreen extends StatelessWidget {
                   const Center(child: CircularProgressIndicator())
                 else if (books.error != null)
                   TextButton(
-                    onPressed: books.loadBooks,
+                    onPressed: books.retry,
                     child: Text(books.error!),
                   ),
                 if (roomBookings.isLoading || roomBookings.error != null)
@@ -68,12 +60,18 @@ class NotificationsScreen extends StatelessWidget {
                         style: AppTextStyles.heading,
                       ),
                       subtitle: Text(
-                        '${book.title} is due ${book.dueDate}.',
+                        '${book.bookTitle} is due ${book.dueLabel}.',
                         style: AppTextStyles.body,
                       ),
                       onTap: () => Navigator.of(context).push(
                         MaterialPageRoute<void>(
-                          builder: (_) => BookDetailsScreen(book: book),
+                          builder: (_) => BookDetailsScreen(
+                            book:
+                                context.read<BookProvider>().bookById(
+                                  book.bookId,
+                                ) ??
+                                book.toBook(),
+                          ),
                         ),
                       ),
                     ),

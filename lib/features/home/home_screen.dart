@@ -6,13 +6,15 @@ import '../../core/theme/app_spacing.dart';
 import '../../core/theme/app_text_styles.dart';
 import '../../core/widgets/app_text_field.dart';
 import '../../core/widgets/book_card.dart';
-import '../../models/book.dart';
+import '../../models/borrowing.dart';
 import '../../models/room_reservation.dart';
 import '../../providers/book_provider.dart';
+import '../../providers/borrowing_provider.dart';
 import '../../providers/room_provider.dart';
 import '../books/book_details_screen.dart';
 import '../books/books_screen.dart';
 import '../notifications/notifications_screen.dart';
+import '../reservation/borrowing_actions.dart';
 import '../rooms/room_booking_format.dart';
 import '../rooms/room_reservations_screen.dart';
 import '../rooms/room_status.dart';
@@ -26,15 +28,15 @@ class HomeScreen extends StatefulWidget {
 }
 
 class _HomeScreenState extends State<HomeScreen> {
-  // Kopya liste: X'e basinca sadece ekrandaki liste degisir.
-  final Set<String> _dismissed = {};
-  List<Book> get _dueSoon => context
-      .read<BookProvider>()
-      .books
-      .where((b) => !b.isAvailable && !_dismissed.contains(b.id))
-      .toList();
-
-  void _remove(Book book) => setState(() => _dismissed.add(book.id));
+  void _openBook(Borrowing borrowing) => Navigator.of(context).push(
+    MaterialPageRoute<void>(
+      builder: (_) => BookDetailsScreen(
+        book:
+            context.read<BookProvider>().bookById(borrowing.bookId) ??
+            borrowing.toBook(),
+      ),
+    ),
+  );
 
   void _openBooks(String query) => Navigator.of(context).push(
     MaterialPageRoute<void>(
@@ -45,13 +47,14 @@ class _HomeScreenState extends State<HomeScreen> {
 
   void _openNotifications() => Navigator.of(context).push(
     MaterialPageRoute<void>(
-      builder: (_) => NotificationsScreen(dismissed: _dismissed),
+      builder: (_) => const NotificationsScreen(),
     ),
   );
 
   @override
   Widget build(BuildContext context) {
-    final provider = context.watch<BookProvider>();
+    final borrowings = context.watch<BorrowingProvider>();
+    final dueSoon = borrowings.borrowings;
     final colors = Theme.of(context).colorScheme;
     final roomBookings = context.watch<RoomProvider>();
     final now = DateTime.now();
@@ -93,7 +96,7 @@ class _HomeScreenState extends State<HomeScreen> {
             const SizedBox(height: AppSpacing.md),
             Builder(
               builder: (context) {
-                final due = _dueSoon.where((book) => book.dueDate != null);
+                final due = dueSoon;
                 final booking = todayBookings.firstOrNull;
                 final book = due.firstOrNull;
                 if (booking == null && book == null) {
@@ -101,7 +104,7 @@ class _HomeScreenState extends State<HomeScreen> {
                 }
                 final count = upcoming.length + due.length;
                 final reminder = booking == null
-                    ? '${book!.title} · Due ${book.dueDate}'
+                    ? '${book!.bookTitle} · Due ${book.dueLabel}'
                     : '${booking.room.name} · ${formatRoomTimeRange(context, booking.startsAt, booking.endsAt)}';
                 return Padding(
                   padding: const EdgeInsets.only(bottom: AppSpacing.md),
@@ -154,25 +157,24 @@ class _HomeScreenState extends State<HomeScreen> {
             const SizedBox(height: AppSpacing.lg),
             Text('Due soon', style: AppTextStyles.heading),
             const SizedBox(height: AppSpacing.sm),
-            if (provider.isLoading)
+            if (borrowings.isLoading)
               const Center(child: CircularProgressIndicator())
-            else if (provider.error != null)
-              Text(provider.error!, style: AppTextStyles.body)
-            else if (_dueSoon.isEmpty)
-              Text('Nothing due soon', style: AppTextStyles.body),
-            for (final book in _dueSoon) ...[
-              BookCard(
-                book: book,
-                onTap: () => Navigator.push(
-                  context,
-                  MaterialPageRoute(
-                    builder: (_) => BookDetailsScreen(book: book),
-                  ),
+            else if (borrowings.error != null)
+              TextButton(
+                onPressed: borrowings.retry,
+                child: Text('${borrowings.error!} Tap to retry.'),
+              )
+            else if (dueSoon.isEmpty)
+              Text('Nothing due soon', style: AppTextStyles.body)
+            else
+              for (final borrowing in dueSoon) ...[
+                BookCard(
+                  book: borrowing.toBook(),
+                  onTap: () => _openBook(borrowing),
+                  onRemove: () => returnBorrowing(context, borrowing),
                 ),
-                onRemove: () => _remove(book),
-              ),
-              const SizedBox(height: AppSpacing.sm),
-            ],
+                const SizedBox(height: AppSpacing.sm),
+              ],
             const SizedBox(height: AppSpacing.md),
             Text("Today's room booking", style: AppTextStyles.heading),
             const SizedBox(height: AppSpacing.sm),
