@@ -9,15 +9,18 @@ import 'package:library_hub/core/theme/app_theme.dart';
 import 'package:library_hub/data/mock_books.dart';
 import 'package:library_hub/features/home/home_screen.dart';
 import 'package:library_hub/models/book.dart';
+import 'package:library_hub/models/borrowing.dart';
 import 'package:library_hub/models/room.dart';
 import 'package:library_hub/models/room_reservation.dart';
 import 'package:library_hub/providers/auth_provider.dart';
 import 'package:library_hub/providers/book_provider.dart';
+import 'package:library_hub/providers/borrowing_provider.dart';
 import 'package:library_hub/providers/follow_provider.dart';
 import 'package:library_hub/providers/room_provider.dart';
 import 'package:library_hub/providers/settings_provider.dart';
 import 'package:library_hub/providers/theme_provider.dart';
 import 'package:library_hub/services/book_service.dart';
+import 'package:library_hub/services/borrowing_service.dart';
 import 'package:library_hub/services/follow_service.dart';
 import 'package:library_hub/services/room_service.dart';
 import 'package:provider/provider.dart';
@@ -211,6 +214,26 @@ class _Books extends Fake implements BookService {
 
 class _Follow extends Fake implements FollowService {}
 
+class _Borrowings extends Fake implements BorrowingService {
+  @override
+  Future<List<Borrowing>> fetchBorrowings(String uid) async {
+    final book = mockBooks.firstWhere((b) => !b.isAvailable);
+    final now = DateTime.now();
+    return [
+      Borrowing(
+        id: 'b1',
+        bookId: book.id,
+        bookTitle: book.title,
+        bookAuthor: book.author,
+        coverUrl: book.coverUrl,
+        borrowedAt: now,
+        pickupDate: now,
+        dueDate: now.add(const Duration(days: 7)),
+      ),
+    ];
+  }
+}
+
 class _Following extends FollowProvider {
   _Following() : super(_Follow());
   @override
@@ -253,6 +276,9 @@ Widget testApp(
     ChangeNotifierProvider<RoomProvider>.value(value: state),
     ChangeNotifierProvider<BookProvider>(
       create: (_) => BookProvider(_Books())..loadBooks(),
+    ),
+    ChangeNotifierProvider<BorrowingProvider>(
+      create: (_) => BorrowingProvider(_Borrowings())..load('me'),
     ),
     ChangeNotifierProvider<FollowProvider>(create: (_) => _Following()),
     ChangeNotifierProvider<AuthProvider>(create: (_) => _Auth()),
