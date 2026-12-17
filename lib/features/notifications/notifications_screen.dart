@@ -28,7 +28,9 @@ class NotificationsScreen extends StatelessWidget {
         top: false,
         child: Builder(
           builder: (context) {
-            final upcoming = roomBookings.upcomingReservations(DateTime.now());
+            final upcoming = roomBookings.upcomingReservations(
+              roomBookings.now(),
+            );
             final localizations = MaterialLocalizations.of(context);
             final colors = Theme.of(context).colorScheme;
             return ListView(

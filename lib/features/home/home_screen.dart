@@ -59,7 +59,7 @@ class _HomeScreenState extends State<HomeScreen> {
     final dueSoon = borrowings.borrowings;
     final colors = Theme.of(context).colorScheme;
     final roomBookings = context.watch<RoomProvider>();
-    final now = DateTime.now();
+    final now = roomBookings.now();
     final roomsReady = !roomBookings.isLoading && roomBookings.error == null;
     final upcoming = roomsReady
         ? roomBookings.upcomingReservations(now)

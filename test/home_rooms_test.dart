@@ -12,6 +12,46 @@ import 'room_booking_flow_test.dart' show tapAndSettle;
 import 'room_fixture.dart';
 
 void main() {
+  testWidgets(
+    'Home rolls over at midnight and removes a finished booking without a database write',
+    (tester) async {
+      var time = DateTime(2030, 6, 5, 23, 59);
+      final start = DateTime(2030, 6, 6, 0, 1);
+      final end = DateTime(2030, 6, 6, 0, 16);
+      final db = TestStore([
+        RoomReservation(
+          id: 'night',
+          userId: 'me',
+          room: testRooms.first,
+          startsAt: start,
+          endsAt: end,
+        ),
+      ]);
+      final state = RoomProvider(RoomService(db), now: () => time)..load('me');
+      addTearDown(() {
+        state.dispose();
+        db.changes.close();
+      });
+      await tester.pumpWidget(testApp(state));
+      await tester.pumpAndSettle();
+      expect(find.text('Upcoming room bookings'), findsOneWidget);
+      time = DateTime(2030, 6, 6);
+      await tester.pump(const Duration(minutes: 1));
+      expect(find.text("Today's room booking"), findsOneWidget);
+      expect(find.text('Room reminder'), findsOneWidget);
+      await tapAndSettle(tester, find.text('Room reminder'));
+      expect(find.text('Room booking'), findsOneWidget);
+      time = end;
+      await tester.pump(const Duration(minutes: 16));
+      expect(find.text('Room booking'), findsNothing);
+      await tester.pageBack();
+      await tester.pumpAndSettle();
+      expect(find.byType(BookingTile), findsNothing);
+      expect(find.text('No room bookings today.'), findsOneWidget);
+      expect(state.reservations.single.id, 'night');
+    },
+  );
+
   testWidgets('Home lists live rooms even without a personal booking', (
     tester,
   ) async {
@@ -34,7 +74,6 @@ void main() {
     expect(find.text('Book reminder'), findsOneWidget);
     db.pauseReads = false;
     await tapAndSettle(tester, find.text('Try Again'));
-    await tester.pumpAndSettle();
     expect(find.text('No rooms found'), findsOneWidget);
 
     db.docs['rooms/quiet'] = {'name': 'Quiet Room'};
