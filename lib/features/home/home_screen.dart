@@ -7,6 +7,7 @@ import '../../core/theme/app_text_styles.dart';
 import '../../core/widgets/app_text_field.dart';
 import '../../core/widgets/book_card.dart';
 import '../../models/borrowing.dart';
+import '../../models/room.dart';
 import '../../models/room_reservation.dart';
 import '../../providers/book_provider.dart';
 import '../../providers/borrowing_provider.dart';
@@ -16,6 +17,7 @@ import '../books/books_screen.dart';
 import '../notifications/notifications_screen.dart';
 import '../reservation/borrowing_actions.dart';
 import '../rooms/room_booking_format.dart';
+import '../rooms/room_details_screen.dart';
 import '../rooms/room_reservations_screen.dart';
 import '../rooms/room_status.dart';
 import '../rooms/rooms_screen.dart';
@@ -58,12 +60,14 @@ class _HomeScreenState extends State<HomeScreen> {
     final colors = Theme.of(context).colorScheme;
     final roomBookings = context.watch<RoomProvider>();
     final now = DateTime.now();
-    final upcoming = roomBookings.error == null
+    final roomsReady = !roomBookings.isLoading && roomBookings.error == null;
+    final upcoming = roomsReady
         ? roomBookings.upcomingReservations(now)
         : <RoomReservation>[];
-    final todayBookings = upcoming
-        .where((b) => DateUtils.isSameDay(b.startsAt, now))
-        .toList();
+    final rooms = roomBookings.rooms;
+    final tomorrow = DateTime(now.year, now.month, now.day + 1);
+    final todayBookings = upcoming.where((b) => b.startsAt.isBefore(tomorrow));
+    final laterBookings = upcoming.where((b) => !b.startsAt.isBefore(tomorrow));
 
     return Scaffold(
       body: SafeArea(
@@ -97,15 +101,27 @@ class _HomeScreenState extends State<HomeScreen> {
             Builder(
               builder: (context) {
                 final due = dueSoon;
-                final booking = todayBookings.firstOrNull;
                 final book = due.firstOrNull;
+                final booking =
+                    todayBookings.firstOrNull ??
+                    (book == null ? laterBookings.firstOrNull : null);
                 if (booking == null && book == null) {
                   return const SizedBox.shrink();
                 }
                 final count = upcoming.length + due.length;
                 final reminder = booking == null
                     ? '${book!.bookTitle} · Due ${book.dueLabel}'
-                    : '${booking.room.name} · ${formatRoomTimeRange(context, booking.startsAt, booking.endsAt)}';
+                    : [
+                        booking.room.name,
+                        if (!DateUtils.isSameDay(booking.startsAt, now))
+                          MaterialLocalizations.of(context)
+                              .formatMediumDate(booking.startsAt),
+                        formatRoomTimeRange(
+                          context,
+                          booking.startsAt,
+                          booking.endsAt,
+                        ),
+                      ].join(' · ');
                 return Padding(
                   padding: const EdgeInsets.only(bottom: AppSpacing.md),
                   child: Card(
@@ -154,6 +170,36 @@ class _HomeScreenState extends State<HomeScreen> {
                 ),
               ],
             ),
+            const SizedBox(height: AppSpacing.sm),
+            Text('Study rooms', style: AppTextStyles.heading),
+            const SizedBox(height: AppSpacing.sm),
+            if (!roomsReady)
+              const RoomStatus()
+            else if (rooms.isEmpty)
+              const Text('No rooms found', style: AppTextStyles.body)
+            else
+              _RoomShortcuts(rooms),
+            if (roomsReady) ...[
+              if (upcoming.isEmpty && rooms.isNotEmpty) ...[
+                const SizedBox(height: AppSpacing.sm),
+                const Text(
+                  'No room bookings today.',
+                  style: AppTextStyles.body,
+                ),
+              ],
+              for (final (heading, bookings) in [
+                ("Today's room booking", todayBookings),
+                ('Upcoming room bookings', laterBookings),
+              ])
+                if (bookings.isNotEmpty) ...[
+                  const SizedBox(height: AppSpacing.md),
+                  Text(heading, style: AppTextStyles.heading),
+                  for (final booking in bookings) ...[
+                    const SizedBox(height: AppSpacing.sm),
+                    BookingTile(booking),
+                  ],
+                ],
+            ],
             const SizedBox(height: AppSpacing.lg),
             Text('Due soon', style: AppTextStyles.heading),
             const SizedBox(height: AppSpacing.sm),
@@ -175,21 +221,62 @@ class _HomeScreenState extends State<HomeScreen> {
                 ),
                 const SizedBox(height: AppSpacing.sm),
               ],
-            const SizedBox(height: AppSpacing.md),
-            Text("Today's room booking", style: AppTextStyles.heading),
-            const SizedBox(height: AppSpacing.sm),
-            if (roomBookings.isLoading || roomBookings.error != null)
-              const RoomStatus()
-            else if (todayBookings.isEmpty)
-              const Text('No room bookings today.', style: AppTextStyles.body)
-            else
-              for (final booking in todayBookings) ...[
-                BookingTile(booking),
-                const SizedBox(height: AppSpacing.sm),
-              ],
           ],
         ),
       ),
+    );
+  }
+}
+
+class _RoomShortcuts extends StatelessWidget {
+  const _RoomShortcuts(this.rooms);
+
+  final List<Room> rooms;
+
+  @override
+  Widget build(BuildContext context) {
+    final colors = Theme.of(context).colorScheme;
+    return LayoutBuilder(
+      builder: (context, constraints) {
+        const gap = AppSpacing.sm;
+        final columns = ((constraints.maxWidth + gap) / 144).floor().clamp(
+          1,
+          4,
+        );
+        final width = (constraints.maxWidth - (columns - 1) * gap) / columns;
+        return Wrap(
+          spacing: gap,
+          children: [
+            for (final room in rooms)
+              SizedBox(
+                width: width,
+                child: OutlinedButton.icon(
+                  style: OutlinedButton.styleFrom(
+                    foregroundColor: colors.onSurface,
+                    backgroundColor: colors.surface,
+                    side: BorderSide(color: colors.outline),
+                    padding: const EdgeInsets.symmetric(horizontal: gap),
+                    shape: RoundedRectangleBorder(
+                      borderRadius: BorderRadius.circular(
+                        AppSpacing.cardRadius,
+                      ),
+                    ),
+                  ),
+                  icon: Icon(
+                    Icons.meeting_room_outlined,
+                    color: colors.secondary,
+                  ),
+                  label: Text(room.name, style: AppTextStyles.body),
+                  onPressed: () => Navigator.of(context).push(
+                    MaterialPageRoute<void>(
+                      builder: (_) => RoomDetailsScreen(room: room),
+                    ),
+                  ),
+                ),
+              ),
+          ],
+        );
+      },
     );
   }
 }
