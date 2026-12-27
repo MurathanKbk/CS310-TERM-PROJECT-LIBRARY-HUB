@@ -7,13 +7,15 @@ import '../models/room_reservation.dart';
 import '../services/room_service.dart';
 
 class RoomProvider extends ChangeNotifier {
-  RoomProvider(this._service);
+  RoomProvider(this._service, {this.now = DateTime.now});
   final RoomService _service;
+  final DateTime Function() now;
   String? _uid;
   int _session = 0;
   StreamSubscription<List<Room>>? _roomEvents;
   StreamSubscription<List<RoomReservation>>? _bookingEvents;
   Timer? _timer;
+  Timer? _refreshTimer;
   List<Room>? _rooms;
   List<RoomReservation>? _mine;
   String? _error;
@@ -32,9 +34,58 @@ class RoomProvider extends ChangeNotifier {
   List<RoomReservation> upcomingReservations(DateTime now) =>
       reservations.where((r) => r.endsAt.isAfter(now)).toList();
 
+  @override
+  void addListener(VoidCallback listener) {
+    final first = !hasListeners;
+    super.addListener(listener);
+    if (first) _scheduleRefresh();
+  }
+
+  @override
+  void removeListener(VoidCallback listener) {
+    super.removeListener(listener);
+    if (!hasListeners) _refreshTimer?.cancel();
+  }
+
+  // Passing midnight or a slot boundary does not change a Firestore document.
+  // Wake the room screens at the next such change, without polling Firestore.
+  void _scheduleRefresh() {
+    _refreshTimer?.cancel();
+    if (!hasListeners || isLoading || error != null) return;
+    final current = now();
+    final midnight = DateTime(current.year, current.month, current.day + 1);
+    var next = midnight;
+    var pending = false;
+    void consider(DateTime start, DateTime end) {
+      if (!end.isAfter(current)) return;
+      pending = true;
+      final change = start.isAfter(current) ? start : end;
+      if (change.isBefore(next)) next = change;
+    }
+
+    for (final room in rooms) {
+      for (final slot in room.busy.values) {
+        consider(slot.startsAt, slot.endsAt);
+      }
+    }
+    for (final booking in reservations) {
+      consider(booking.startsAt, booking.endsAt);
+    }
+    if (!pending) return;
+    final delay = next.difference(current);
+    _refreshTimer = Timer(
+      delay.inMilliseconds == 0 ? const Duration(milliseconds: 1) : delay,
+      () {
+        _scheduleRefresh();
+        notifyListeners();
+      },
+    );
+  }
+
   void _stop() {
     _session++;
     _timer?.cancel();
+    _refreshTimer?.cancel();
     // Either stream can fail while the other is being cancelled.
     unawaited(_cancel(_roomEvents));
     unawaited(_cancel(_bookingEvents));
@@ -72,7 +123,10 @@ class RoomProvider extends ChangeNotifier {
     }
 
     void changed() {
-      if (!isLoading) _timer?.cancel();
+      if (!isLoading) {
+        _timer?.cancel();
+        _scheduleRefresh();
+      }
       notifyListeners();
     }
 
@@ -120,6 +174,7 @@ class RoomProvider extends ChangeNotifier {
     } finally {
       if (session == _session) {
         _saving = false;
+        _scheduleRefresh();
         notifyListeners();
       }
     }
@@ -146,7 +201,7 @@ class RoomProvider extends ChangeNotifier {
       start,
       end,
       exceptId: previous?.id,
-      now: DateTime.now(),
+      now: now(),
     );
     if (issue != null) throw BookingException(issue);
     final session = _session;
