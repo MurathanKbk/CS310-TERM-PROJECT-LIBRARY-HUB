@@ -1,6 +1,7 @@
 import 'package:flutter/material.dart';
 import 'package:provider/provider.dart';
 
+import '../../core/l10n/app_strings.dart';
 import '../../core/theme/app_spacing.dart';
 import '../../core/theme/app_text_styles.dart';
 import '../../core/widgets/app_button.dart';
@@ -55,17 +56,21 @@ class _EditProfileScreenState extends State<EditProfileScreen> {
       phone: _phoneController.text.trim(),
     );
 
-    final error = await context.read<AuthProvider>().updateProfile(updated);
+    final auth = context.read<AuthProvider>();
+    final error = await auth.updateProfile(updated);
     if (!mounted) return;
     final messenger = ScaffoldMessenger.of(context);
     messenger.hideCurrentSnackBar();
     if (error != null) {
-      messenger.showSnackBar(SnackBar(content: Text(error)));
+      messenger.showSnackBar(SnackBar(content: Text(context.tr(error))));
       return;
     }
-    messenger.showSnackBar(
-      const SnackBar(content: Text('Profile updated.')),
-    );
+    // Offline the save does not reach the server yet: it is kept on the
+    // device and Firestore sends it when the connection comes back.
+    final message = auth.lastSaveQueued
+        ? "Saved on this device. It will sync when you're back online."
+        : 'Profile updated.';
+    messenger.showSnackBar(SnackBar(content: Text(context.tr(message))));
     Navigator.of(context).pop();
   }
 
@@ -76,7 +81,7 @@ class _EditProfileScreenState extends State<EditProfileScreen> {
 
     return Scaffold(
       appBar: AppBar(
-        title: Text('Edit Profile', style: AppTextStyles.heading),
+        title: Text(context.tr('Edit Profile'), style: AppTextStyles.heading),
         centerTitle: false,
         backgroundColor: Colors.transparent,
         scrolledUnderElevation: 0,
@@ -91,44 +96,44 @@ class _EditProfileScreenState extends State<EditProfileScreen> {
             ),
             const SizedBox(height: AppSpacing.lg),
             AppTextField(
-              label: 'Full name',
-              hint: 'Your full name',
+              label: context.tr('Full name'),
+              hint: context.tr('Your full name'),
               controller: _nameController,
-              errorText: _nameError,
+              errorText: context.trn(_nameError),
             ),
             const SizedBox(height: AppSpacing.md),
             // Email is the login id in Firebase Auth, so it is not edited here.
             AppTextField(
-              label: 'Email',
+              label: context.tr('Email'),
               hint: 'name@sabanciuniv.edu',
               controller: _emailController,
               readOnly: true,
             ),
             const SizedBox(height: AppSpacing.xs),
             Text(
-              'Email is your login and cannot be changed.',
+              context.tr('Email is your login and cannot be changed.'),
               style: AppTextStyles.caption.copyWith(
                 color: colors.onSurfaceVariant,
               ),
             ),
             const SizedBox(height: AppSpacing.md),
             AppTextField(
-              label: 'Student ID',
+              label: context.tr('Student ID'),
               hint: '00012345',
               controller: _studentIdController,
               keyboardType: TextInputType.number,
-              errorText: _studentIdError,
+              errorText: context.trn(_studentIdError),
             ),
             const SizedBox(height: AppSpacing.md),
             AppTextField(
-              label: 'Phone number',
+              label: context.tr('Phone number'),
               hint: '+90 5xx xxx xx xx',
               controller: _phoneController,
               keyboardType: TextInputType.phone,
             ),
             const SizedBox(height: AppSpacing.lg),
             AppButton(
-              label: isLoading ? 'Saving...' : 'Save changes',
+              label: context.tr(isLoading ? 'Saving...' : 'Save changes'),
               onPressed: isLoading ? null : _save,
             ),
           ],
