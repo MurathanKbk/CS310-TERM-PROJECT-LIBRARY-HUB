@@ -3,6 +3,7 @@ import 'package:flutter/foundation.dart';
 import '../models/book.dart';
 import '../services/book_service.dart';
 import '../services/local_cache.dart';
+import 'dart:async';
 
 class BookProvider extends ChangeNotifier{
   BookProvider(this._service);
@@ -13,6 +14,7 @@ class BookProvider extends ChangeNotifier{
   bool _isLoading = false;
   String? _error;
   DateTime? _savedAt;
+  Timer? _retry;
 
   List<Book> get books => _books;
   bool get isLoading => _isLoading;
@@ -28,22 +30,40 @@ class BookProvider extends ChangeNotifier{
     return null;
   }
 
-  Future<void> loadBooks() async {
-    _isLoading = true;
-    _error = null;
-    notifyListeners();
+
+  Future<void> loadBooks({bool silent = false}) async {
+    _retry?.cancel();
+    if (!silent) {
+      _isLoading = true;
+      _error = null;
+      notifyListeners();
+    }
 
     try {
       _books = await _service.fetchBooks();
       _savedAt = null;
+      _error = null;
       await _saveToCache();
     } catch (_) {
       final loaded = await _loadFromCache();
-      if (!loaded) _error = 'Could not load books. Please try again.';
+      _error = loaded ? null : 'Could not load books. Please try again.';
+    }
+
+    if (_savedAt != null || _error != null) {
+      _retry = Timer(
+        const Duration(seconds: 15),
+            () => loadBooks(silent: true),
+      );
     }
 
     _isLoading = false;
     notifyListeners();
+  }
+
+  @override
+  void dispose() {
+    _retry?.cancel();
+    super.dispose();
   }
 
   Future<void> _saveToCache() async {

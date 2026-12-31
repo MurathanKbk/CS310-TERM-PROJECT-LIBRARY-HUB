@@ -98,7 +98,8 @@ const _turkish = <String, String>{
       'Bir şeyler ters gitti. Bağlantını kontrol edip tekrar dene.',
   'Could not load your profile. Please try again.':
       'Profilin yüklenemedi. Lütfen tekrar dene.',
-
+  'Offline. Data may be out of date (saved {time}).':
+  'Çevrimdışı. Veriler eski olabilir (kayıt: {time}).',
   // Profile
   'Profile': 'Profil',
   'Edit': 'Düzenle',

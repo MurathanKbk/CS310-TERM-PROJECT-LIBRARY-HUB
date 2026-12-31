@@ -8,6 +8,7 @@ import 'package:provider/provider.dart';
 import '../../providers/book_provider.dart';
 import '../../models/book.dart';
 import 'book_details_screen.dart';
+import '../../core/widgets/stale_data_banner.dart';
 
 enum _Filter { all, available, borrowed }
 
@@ -92,6 +93,8 @@ class _BooksScreenState extends State<BooksScreen> {
               ],
             ),
             const SizedBox(height: AppSpacing.sm),
+            if (provider.savedAt != null && !provider.isLoading)
+              StaleDataBanner(savedAt: provider.savedAt!),
             if(provider.isLoading)
               const Padding(
                 padding : EdgeInsets.only(top: AppSpacing.lg),
