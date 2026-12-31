@@ -9,6 +9,7 @@ import '../../providers/book_provider.dart';
 import '../../models/book.dart';
 import 'book_details_screen.dart';
 import '../../core/widgets/stale_data_banner.dart';
+import '../../services/recent_searches.dart';
 
 enum _Filter { all, available, borrowed }
 
@@ -29,6 +30,23 @@ class BooksScreen extends StatefulWidget {
 class _BooksScreenState extends State<BooksScreen> {
   late final _search = TextEditingController(text: widget.initialQuery);
   _Filter _filter = _Filter.all;
+  final _recentSearches = RecentSearches();
+  List<String> _recent = [];
+
+  @override
+  void initState() {
+    super.initState();
+    _updateRecent(widget.initialQuery);
+  }
+
+
+  Future<void> _updateRecent(String query) async {
+    try {
+      final items = await _recentSearches.add(query);
+      if (mounted) setState(() => _recent = items);
+    } catch (_) {
+    }
+  }
 
   @override
   void dispose() {
@@ -74,7 +92,23 @@ class _BooksScreenState extends State<BooksScreen> {
               hint: 'Search by title or author',
               controller: _search,
               onChanged: (_) => setState(() {}),
+              onSubmitted: _updateRecent,
             ),
+            if (_search.text.isEmpty && _recent.isNotEmpty) ...[
+              const SizedBox(height: AppSpacing.sm),
+              const Text('Recent searches', style: AppTextStyles.caption),
+              Wrap(
+                spacing: AppSpacing.sm,
+                children: [
+                  for (final item in _recent)
+                    ActionChip(
+                      avatar: const Icon(Icons.history, size: 16),
+                      label: Text(item, style: AppTextStyles.caption),
+                      onPressed: () => setState(() => _search.text = item),
+                    ),
+                ],
+              ),
+            ],
             const SizedBox(height: AppSpacing.sm),
             Wrap(
               spacing: AppSpacing.sm,
