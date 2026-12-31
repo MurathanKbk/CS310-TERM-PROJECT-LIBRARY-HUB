@@ -8,6 +8,7 @@ import '../../providers/follow_provider.dart';
 import '../../providers/room_provider.dart';
 import '../shell/main_shell.dart';
 import 'login_screen.dart';
+import '../../providers/book_provider.dart';
 
 /// Reloads every provider that keeps per-user data.
 /// The app starts before anyone is signed in, so after login or logout
@@ -15,6 +16,7 @@ import 'login_screen.dart';
 /// Add your own provider's load() here (e.g. BorrowingProvider, RoomProvider).
 Future<void> reloadUserData(BuildContext context) async {
   final uid = context.read<AuthProvider>().uid;
+  if (uid != null) context.read<BookProvider>().loadBooks();
   context.read<RoomProvider>().load(uid);
   context.read<BorrowingProvider>().load(uid);
   await context.read<FollowProvider>().load();

@@ -33,7 +33,7 @@ Future<void> main() async {
         ),
         ChangeNotifierProvider(create: (_) => SettingsProvider()..load()),
         ChangeNotifierProvider(
-          create: (_) => BookProvider(BookService())..loadBooks(),
+          create: (_) => BookProvider(BookService()),
         ),
         ChangeNotifierProvider(
           create: (_) => BorrowingProvider(BorrowingService()),

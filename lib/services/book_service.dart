@@ -8,7 +8,9 @@ class BookService {
       FirebaseFirestore.instance.collection('books');
 
   Future<List<Book>> fetchBooks() async{
-    final snapshot = await _books.get().timeout(const Duration(seconds:10));
+    final snapshot = await _books
+        .get(const GetOptions(source: Source.server))
+        .timeout(const Duration(seconds: 10));
     return snapshot.docs
         .map((doc) => Book.fromMap(doc.data(), id: doc.id))
         .toList();
