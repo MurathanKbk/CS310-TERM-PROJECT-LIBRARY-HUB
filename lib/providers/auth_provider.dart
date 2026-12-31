@@ -5,6 +5,7 @@ import 'package:flutter/foundation.dart';
 
 import '../models/app_user.dart';
 import '../services/auth_service.dart';
+import '../services/local_cache.dart';
 import '../services/user_service.dart';
 
 /// Holds who is signed in and their profile. Screens read it with
@@ -23,6 +24,8 @@ class AuthProvider extends ChangeNotifier {
   bool _initialized = false;
   bool _isLoading = false;
   String? _error;
+  DateTime? _profileSavedAt;
+  bool _lastSaveQueued = false;
   final _ready = Completer<void>();
 
   bool get isLoggedIn => _user != null;
@@ -32,8 +35,18 @@ class AuthProvider extends ChangeNotifier {
   bool get isLoading => _isLoading;
   String? get error => _error;
 
+  /// Set when the profile on screen came from the device cache because the
+  /// server could not be reached. Null when the data is fresh.
+  DateTime? get profileSavedAt => _profileSavedAt;
+  bool get isProfileFromCache => _profileSavedAt != null;
+
+  /// True when the last profile save was kept on the device to sync later.
+  bool get lastSaveQueued => _lastSaveQueued;
+
   /// Completes after Firebase reports the saved session on app start.
   Future<void> get ready => _ready.future;
+
+  static String _cacheKey(String uid) => 'profile.$uid';
 
   Future<void> _onAuthChanged(User? user) async {
     _user = user;
@@ -50,6 +63,8 @@ class AuthProvider extends ChangeNotifier {
     notifyListeners();
   }
 
+  /// Loads the profile from Firestore. Without internet it shows the copy
+  /// saved on the device and marks it as cached.
   Future<void> loadProfile() async {
     final user = _user;
     if (user == null) return;
@@ -71,8 +86,16 @@ class AuthProvider extends ChangeNotifier {
         );
         await _users.createUser(_profile!);
       }
+      _profileSavedAt = null;
+      await LocalCache.saveUserData(_cacheKey(user.uid), _profile!.toMap());
     } catch (_) {
-      _error = 'Could not load your profile. Please try again.';
+      final cached = await LocalCache.readUserData(_cacheKey(user.uid));
+      if (cached != null) {
+        _profile = AppUser.fromMap(cached.data, uid: user.uid);
+        _profileSavedAt = cached.savedAt;
+      } else {
+        _error = 'Could not load your profile. Please try again.';
+      }
     }
     _isLoading = false;
     notifyListeners();
@@ -95,8 +118,10 @@ class AuthProvider extends ChangeNotifier {
         phone: '',
       );
       await _users.createUser(profile);
+      await LocalCache.saveUserData(_cacheKey(user.uid), profile.toMap());
       _user = user;
       _profile = profile;
+      _profileSavedAt = null;
     });
   }
 
@@ -107,17 +132,30 @@ class AuthProvider extends ChangeNotifier {
     });
   }
 
+  Future<String?> sendPasswordReset(String email) {
+    return _guard(() => _auth.sendPasswordReset(email));
+  }
+
+  /// Signs out and clears everything cached for this user on the device.
   Future<void> signOut() async {
     await _auth.signOut();
-    _user = null;
-    _profile = null;
+    await LocalCache.clearUserData();
+    _clearUser();
     notifyListeners();
   }
 
+  /// Saves the profile. Offline the change is kept on the device and
+  /// [lastSaveQueued] is set, so the screen can say it will sync later.
   Future<String?> updateProfile(AppUser updated) {
+    _lastSaveQueued = false;
     return _guard(() async {
-      await _users.updateUser(updated);
+      try {
+        await _users.updateUser(updated);
+      } on PendingSyncException {
+        _lastSaveQueued = true;
+      }
       _profile = updated;
+      await LocalCache.saveUserData(_cacheKey(updated.uid), updated.toMap());
     });
   }
 
@@ -140,9 +178,17 @@ class AuthProvider extends ChangeNotifier {
       await _auth.reauthenticate(currentPassword);
       await _users.deleteUser(uid);
       await _auth.deleteCurrentUser();
-      _user = null;
-      _profile = null;
+      await LocalCache.clearUserData();
+      _clearUser();
     });
+  }
+
+  void _clearUser() {
+    _user = null;
+    _profile = null;
+    _profileSavedAt = null;
+    _lastSaveQueued = false;
+    _error = null;
   }
 
   Future<String?> _guard(Future<void> Function() action) async {
@@ -154,6 +200,8 @@ class AuthProvider extends ChangeNotifier {
       await action();
     } on AuthException catch (e) {
       message = e.message;
+    } on TimeoutException {
+      message = 'No internet connection. Please try again.';
     } catch (_) {
       message = 'Something went wrong. Please try again.';
     }

@@ -12,6 +12,7 @@ import '../../models/room_reservation.dart';
 import '../../providers/book_provider.dart';
 import '../../providers/borrowing_provider.dart';
 import '../../providers/room_provider.dart';
+import '../../providers/settings_provider.dart';
 import '../books/book_details_screen.dart';
 import '../books/books_screen.dart';
 import '../notifications/notifications_screen.dart';
@@ -100,7 +101,10 @@ class _HomeScreenState extends State<HomeScreen> {
             const SizedBox(height: AppSpacing.md),
             Builder(
               builder: (context) {
-                final due = dueSoon;
+                // Due-date reminders can be turned off in Profile.
+                final due = context.watch<SettingsProvider>().dueReminders
+                    ? dueSoon
+                    : const <Borrowing>[];
                 final book = due.firstOrNull;
                 final booking =
                     todayBookings.firstOrNull ??

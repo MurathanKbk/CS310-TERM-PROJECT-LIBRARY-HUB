@@ -1,6 +1,7 @@
 import 'package:flutter/material.dart';
 import 'package:provider/provider.dart';
 
+import '../../core/l10n/app_strings.dart';
 import '../../core/theme/app_spacing.dart';
 import '../../core/theme/app_text_styles.dart';
 import '../../core/widgets/app_button.dart';
@@ -8,6 +9,7 @@ import '../../core/widgets/app_logo.dart';
 import '../../core/widgets/app_text_field.dart';
 import '../../providers/auth_provider.dart';
 import 'auth_validators.dart';
+import 'forgot_password_screen.dart';
 import 'session.dart';
 import 'sign_up_screen.dart';
 
@@ -49,17 +51,18 @@ class _LoginScreenState extends State<LoginScreen> {
     if (error != null) {
       ScaffoldMessenger.of(context)
         ..hideCurrentSnackBar()
-        ..showSnackBar(SnackBar(content: Text(error)));
+        ..showSnackBar(SnackBar(content: Text(context.tr(error))));
       return;
     }
     // Signed in: open the app and remove Login from the back stack.
     goToApp(context);
   }
 
-  void _showForgotPassword() {
-    ScaffoldMessenger.of(context).showSnackBar(
-      const SnackBar(
-        content: Text('Password reset will be available in the next step.'),
+  void _openForgotPassword() {
+    Navigator.of(context).push(
+      MaterialPageRoute<void>(
+        builder: (_) =>
+            ForgotPasswordScreen(initialEmail: _emailController.text.trim()),
       ),
     );
   }
@@ -80,30 +83,30 @@ class _LoginScreenState extends State<LoginScreen> {
               child: AppLogo(size: 48),
             ),
             const SizedBox(height: AppSpacing.lg),
-            Text('Welcome back', style: AppTextStyles.title),
+            Text(context.tr('Welcome back'), style: AppTextStyles.title),
             const SizedBox(height: AppSpacing.sm),
             Text(
-              'Log in to continue to LibraryHub',
+              context.tr('Log in to continue to LibraryHub'),
               style: AppTextStyles.body.copyWith(color: colors.onSurfaceVariant),
             ),
             const SizedBox(height: AppSpacing.xl),
             AppTextField(
-              label: 'Email',
+              label: context.tr('Email'),
               hint: 'name@sabanciuniv.edu',
               controller: _emailController,
               keyboardType: TextInputType.emailAddress,
-              errorText: _emailError,
+              errorText: context.trn(_emailError),
               onChanged: (_) {
                 if (_emailError != null) setState(() => _emailError = null);
               },
             ),
             const SizedBox(height: AppSpacing.md),
             AppTextField(
-              label: 'Password',
+              label: context.tr('Password'),
               hint: '••••••••',
               controller: _passwordController,
               obscureText: true,
-              errorText: _passwordError,
+              errorText: context.trn(_passwordError),
               onChanged: (_) {
                 if (_passwordError != null) {
                   setState(() => _passwordError = null);
@@ -113,22 +116,22 @@ class _LoginScreenState extends State<LoginScreen> {
             Align(
               alignment: Alignment.centerRight,
               child: TextButton(
-                onPressed: _showForgotPassword,
+                onPressed: _openForgotPassword,
                 child: Text(
-                  'Forgot password?',
+                  context.tr('Forgot password?'),
                   style: AppTextStyles.body.copyWith(color: colors.secondary),
                 ),
               ),
             ),
             const SizedBox(height: AppSpacing.sm),
             AppButton(
-              label: isLoading ? 'Logging in...' : 'Log in',
+              label: context.tr(isLoading ? 'Logging in...' : 'Log in'),
               onPressed: isLoading ? null : _login,
             ),
             const SizedBox(height: AppSpacing.lg),
             _BottomLink(
-              text: "Don't have an account?",
-              linkText: 'Sign up',
+              text: context.tr("Don't have an account?"),
+              linkText: context.tr('Sign up'),
               onTap: () => Navigator.of(context).push(
                 MaterialPageRoute<void>(builder: (_) => const SignUpScreen()),
               ),

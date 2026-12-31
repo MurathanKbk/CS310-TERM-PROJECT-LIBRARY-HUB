@@ -43,6 +43,13 @@ class AuthService {
 
   Future<void> signOut() => _auth.signOut();
 
+  /// Sends Firebase's password reset email. For privacy Firebase does not
+  /// tell whether the email has an account, so the app shows the same
+  /// message either way.
+  Future<void> sendPasswordReset(String email) {
+    return _run(() => _auth.sendPasswordResetEmail(email: email.trim()));
+  }
+
   /// Checks the current password again. Firebase asks for a recent login
   /// before sensitive actions like a password change or account deletion.
   Future<void> reauthenticate(String currentPassword) {

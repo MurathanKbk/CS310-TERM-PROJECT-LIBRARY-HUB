@@ -1,6 +1,7 @@
 import 'package:flutter/material.dart';
 import 'package:provider/provider.dart';
 
+import '../../core/l10n/app_strings.dart';
 import '../../core/theme/app_spacing.dart';
 import '../../core/theme/app_text_styles.dart';
 import '../../core/widgets/app_logo.dart';
@@ -63,7 +64,7 @@ class _SplashScreenState extends State<SplashScreen> {
               ),
               const SizedBox(height: AppSpacing.sm),
               Text(
-                'Your campus library, in your pocket',
+                context.tr('Your campus library, in your pocket'),
                 textAlign: TextAlign.center,
                 style: AppTextStyles.caption.copyWith(
                   color: colors.onSurfaceVariant,

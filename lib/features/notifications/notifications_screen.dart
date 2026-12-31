@@ -2,11 +2,14 @@ import 'package:flutter/material.dart';
 
 import 'package:provider/provider.dart';
 
+import '../../core/l10n/app_strings.dart';
 import '../../core/theme/app_spacing.dart';
 import '../../core/theme/app_text_styles.dart';
 import '../../providers/book_provider.dart';
+import '../../models/borrowing.dart';
 import '../../providers/borrowing_provider.dart';
 import '../../providers/room_provider.dart';
+import '../../providers/settings_provider.dart';
 import '../books/book_details_screen.dart';
 import '../rooms/room_booking_format.dart';
 import '../rooms/room_reservations_screen.dart';
@@ -19,7 +22,9 @@ class NotificationsScreen extends StatelessWidget {
   Widget build(BuildContext context) {
     final roomBookings = context.watch<RoomProvider>();
     final books = context.watch<BorrowingProvider>();
-    final dueBooks = books.borrowings;
+    // "Due date reminders" in Profile turns book due-date notifications off.
+    final remindersOn = context.watch<SettingsProvider>().dueReminders;
+    final dueBooks = remindersOn ? books.borrowings : const <Borrowing>[];
     return Scaffold(
       appBar: AppBar(
         title: const Text('Notifications', style: AppTextStyles.heading),
@@ -36,6 +41,16 @@ class NotificationsScreen extends StatelessWidget {
             return ListView(
               padding: const EdgeInsets.all(AppSpacing.screenPadding),
               children: [
+                if (!remindersOn)
+                  Padding(
+                    padding: const EdgeInsets.only(bottom: AppSpacing.md),
+                    child: Text(
+                      context.tr(
+                        'Due date reminders are off. You can turn them on in Profile.',
+                      ),
+                      style: AppTextStyles.caption,
+                    ),
+                  ),
                 if (books.isLoading)
                   const Center(child: CircularProgressIndicator())
                 else if (books.error != null)

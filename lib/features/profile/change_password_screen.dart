@@ -1,6 +1,7 @@
 import 'package:flutter/material.dart';
 import 'package:provider/provider.dart';
 
+import '../../core/l10n/app_strings.dart';
 import '../../core/theme/app_spacing.dart';
 import '../../core/theme/app_text_styles.dart';
 import '../../core/widgets/app_button.dart';
@@ -65,22 +66,22 @@ class _ChangePasswordScreenState extends State<ChangePasswordScreen> {
       });
       ScaffoldMessenger.of(context)
         ..hideCurrentSnackBar()
-        ..showSnackBar(SnackBar(content: Text(error)));
+        ..showSnackBar(SnackBar(content: Text(context.tr(error))));
       return;
     }
 
     await showDialog<void>(
       context: context,
       builder: (dialogContext) => AlertDialog(
-        title: Text('Password updated', style: AppTextStyles.heading),
+        title: Text(context.tr('Password updated'), style: AppTextStyles.heading),
         content: Text(
-          'Your password has been changed successfully.',
+          context.tr('Your password has been changed successfully.'),
           style: AppTextStyles.body,
         ),
         actions: [
           TextButton(
             onPressed: () => Navigator.of(dialogContext).pop(),
-            child: const Text('OK'),
+            child: Text(context.tr('OK')),
           ),
         ],
       ),
@@ -96,7 +97,7 @@ class _ChangePasswordScreenState extends State<ChangePasswordScreen> {
 
     return Scaffold(
       appBar: AppBar(
-        title: Text('Change Password', style: AppTextStyles.heading),
+        title: Text(context.tr('Change Password'), style: AppTextStyles.heading),
         centerTitle: false,
         backgroundColor: Colors.transparent,
         scrolledUnderElevation: 0,
@@ -107,36 +108,36 @@ class _ChangePasswordScreenState extends State<ChangePasswordScreen> {
           padding: const EdgeInsets.all(AppSpacing.screenPadding),
           children: [
             Text(
-              'Your new password must be at least 8 characters.',
+              context.tr('Your new password must be at least 8 characters.'),
               style: AppTextStyles.body.copyWith(color: colors.onSurfaceVariant),
             ),
             const SizedBox(height: AppSpacing.lg),
             AppTextField(
-              label: 'Current password',
+              label: context.tr('Current password'),
               hint: '••••••••',
               controller: _currentController,
               obscureText: true,
-              errorText: _currentError,
+              errorText: context.trn(_currentError),
             ),
             const SizedBox(height: AppSpacing.md),
             AppTextField(
-              label: 'New password',
-              hint: 'At least 8 characters',
+              label: context.tr('New password'),
+              hint: context.tr('At least 8 characters'),
               controller: _newController,
               obscureText: true,
-              errorText: _newError,
+              errorText: context.trn(_newError),
             ),
             const SizedBox(height: AppSpacing.md),
             AppTextField(
-              label: 'Confirm new password',
-              hint: 'Repeat the new password',
+              label: context.tr('Confirm new password'),
+              hint: context.tr('Repeat the new password'),
               controller: _confirmController,
               obscureText: true,
-              errorText: _confirmError,
+              errorText: context.trn(_confirmError),
             ),
             const SizedBox(height: AppSpacing.lg),
             AppButton(
-              label: isLoading ? 'Updating...' : 'Update password',
+              label: context.tr(isLoading ? 'Updating...' : 'Update password'),
               onPressed: isLoading ? null : _update,
             ),
           ],

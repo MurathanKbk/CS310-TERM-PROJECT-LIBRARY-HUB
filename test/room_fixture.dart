@@ -254,6 +254,10 @@ class _Auth extends ChangeNotifier implements AuthProvider {
   @override
   Null get profile => null;
   @override
+  bool get isProfileFromCache => false;
+  @override
+  DateTime? get profileSavedAt => null;
+  @override
   Future<String?> signIn({
     required String email,
     required String password,

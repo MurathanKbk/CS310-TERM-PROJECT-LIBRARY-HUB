@@ -1,6 +1,7 @@
 import 'package:flutter/material.dart';
 import 'package:provider/provider.dart';
 
+import '../../core/l10n/app_strings.dart';
 import '../../core/theme/app_spacing.dart';
 import '../../core/theme/app_text_styles.dart';
 import '../../core/widgets/app_button.dart';
@@ -77,7 +78,7 @@ class _SignUpScreenState extends State<SignUpScreen> {
       // e.g. "An account already exists with this email."
       ScaffoldMessenger.of(context)
         ..hideCurrentSnackBar()
-        ..showSnackBar(SnackBar(content: Text(error)));
+        ..showSnackBar(SnackBar(content: Text(context.tr(error))));
       return;
     }
     await _showSuccessDialog();
@@ -88,15 +89,17 @@ class _SignUpScreenState extends State<SignUpScreen> {
       context: context,
       barrierDismissible: false,
       builder: (dialogContext) => AlertDialog(
-        title: Text('Account created', style: AppTextStyles.heading),
+        title: Text(context.tr('Account created'), style: AppTextStyles.heading),
         content: Text(
-          'Welcome to LibraryHub, ${_nameController.text.trim()}!',
+          context
+              .tr('Welcome to LibraryHub, {name}!')
+              .replaceAll('{name}', _nameController.text.trim()),
           style: AppTextStyles.body,
         ),
         actions: [
           TextButton(
             onPressed: () => Navigator.of(dialogContext).pop(),
-            child: const Text('Continue'),
+            child: Text(context.tr('Continue')),
           ),
         ],
       ),
@@ -127,53 +130,53 @@ class _SignUpScreenState extends State<SignUpScreen> {
               child: AppLogo(size: 48),
             ),
             const SizedBox(height: AppSpacing.lg),
-            Text('Create account', style: AppTextStyles.title),
+            Text(context.tr('Create account'), style: AppTextStyles.title),
             const SizedBox(height: AppSpacing.sm),
             Text(
-              'Join LibraryHub to borrow books and book study rooms',
+              context.tr('Join LibraryHub to borrow books and book study rooms'),
               style: AppTextStyles.body.copyWith(color: colors.onSurfaceVariant),
             ),
             const SizedBox(height: AppSpacing.xl),
             AppTextField(
-              label: 'Full name',
+              label: context.tr('Full name'),
               hint: 'Hasan Aydın',
               controller: _nameController,
-              errorText: _nameError,
+              errorText: context.trn(_nameError),
             ),
             const SizedBox(height: AppSpacing.md),
             AppTextField(
-              label: 'University email',
+              label: context.tr('University email'),
               hint: 'name@sabanciuniv.edu',
               controller: _emailController,
               keyboardType: TextInputType.emailAddress,
-              errorText: _emailError,
+              errorText: context.trn(_emailError),
             ),
             const SizedBox(height: AppSpacing.md),
             AppTextField(
-              label: 'Student ID',
+              label: context.tr('Student ID'),
               hint: '00012345',
               controller: _studentIdController,
               keyboardType: TextInputType.number,
-              errorText: _studentIdError,
+              errorText: context.trn(_studentIdError),
             ),
             const SizedBox(height: AppSpacing.md),
             AppTextField(
-              label: 'Password',
-              hint: 'At least 8 characters',
+              label: context.tr('Password'),
+              hint: context.tr('At least 8 characters'),
               controller: _passwordController,
               obscureText: true,
-              errorText: _passwordError,
+              errorText: context.trn(_passwordError),
               onChanged: (_) => setState(() {}), // refresh strength bar
             ),
             const SizedBox(height: AppSpacing.sm),
             _PasswordStrength(password: _passwordController.text),
             const SizedBox(height: AppSpacing.md),
             AppTextField(
-              label: 'Confirm password',
-              hint: 'Repeat your password',
+              label: context.tr('Confirm password'),
+              hint: context.tr('Repeat your password'),
               controller: _confirmController,
               obscureText: true,
-              errorText: _confirmError,
+              errorText: context.trn(_confirmError),
             ),
             const SizedBox(height: AppSpacing.md),
             Row(
@@ -187,7 +190,7 @@ class _SignUpScreenState extends State<SignUpScreen> {
                 ),
                 Expanded(
                   child: Text(
-                    'I agree to the Terms of Service and Privacy Policy',
+                    context.tr('I agree to the Terms of Service and Privacy Policy'),
                     style: AppTextStyles.caption,
                   ),
                 ),
@@ -196,7 +199,7 @@ class _SignUpScreenState extends State<SignUpScreen> {
             const SizedBox(height: AppSpacing.md),
             // Disabled until the terms checkbox is ticked.
             AppButton(
-              label: isLoading ? 'Creating account...' : 'Sign up',
+              label: context.tr(isLoading ? 'Creating account...' : 'Sign up'),
               onPressed: _acceptedTerms && !isLoading ? _signUp : null,
             ),
             const SizedBox(height: AppSpacing.lg),
@@ -205,14 +208,14 @@ class _SignUpScreenState extends State<SignUpScreen> {
               crossAxisAlignment: WrapCrossAlignment.center,
               children: [
                 Text(
-                  'Already have an account?',
+                  context.tr('Already have an account?'),
                   style:
                       AppTextStyles.body.copyWith(color: colors.onSurfaceVariant),
                 ),
                 TextButton(
                   onPressed: () => Navigator.of(context).pop(),
                   child: Text(
-                    'Log in',
+                    context.tr('Log in'),
                     style: AppTextStyles.body.copyWith(
                       color: colors.secondary,
                       fontWeight: FontWeight.w600,
@@ -272,7 +275,7 @@ class _PasswordStrength extends StatelessWidget {
         SizedBox(
           width: 64,
           child: Text(
-            password.isEmpty ? '' : labels[score],
+            password.isEmpty ? '' : context.tr(labels[score]),
             style: AppTextStyles.caption.copyWith(color: color),
           ),
         ),
