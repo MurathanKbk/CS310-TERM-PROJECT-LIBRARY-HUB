@@ -43,7 +43,7 @@ class BookProvider extends ChangeNotifier{
       _books = await _service.fetchBooks();
       _savedAt = null;
       _error = null;
-      await _saveToCache();
+      unawaited(_saveToCache());
     } catch (_) {
       final loaded = await _loadFromCache();
       _error = loaded ? null : 'Could not load books. Please try again.';
