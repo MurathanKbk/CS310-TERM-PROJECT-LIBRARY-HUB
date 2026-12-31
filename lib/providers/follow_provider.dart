@@ -1,51 +1,76 @@
+import 'dart:async';
+
 import 'package:firebase_auth/firebase_auth.dart';
 import 'package:flutter/foundation.dart';
 
 import '../services/follow_service.dart';
 
-class FollowProvider extends ChangeNotifier{
-  FollowProvider(this._service);
+
+enum FollowResult { saved, queued, failed }
+
+class FollowProvider extends ChangeNotifier {
+  FollowProvider(this._service, {String? Function()? currentUid})
+      : _currentUid =
+      currentUid ?? (() => FirebaseAuth.instance.currentUser?.uid);
 
   final FollowService _service;
-  Set<String> _ids = {};
+  final String? Function() _currentUid;
 
-  // Signed-in user's id; null when nobody is logged in (set by Firebase Auth).
-  String? get _uid => FirebaseAuth.instance.currentUser?.uid;
+  Set<String> _ids = {};
+  String? _loadedUid;
+  final Set<String> _busy = {};
 
   bool isFollowing(String bookId) => _ids.contains(bookId);
+  bool isBusy(String bookId) => _busy.contains(bookId);
 
-  Future<void> load() async{
-    final uid = _uid;
-    if (uid == null) {
+  Future<void> load() async {
+    final uid = _currentUid();
+    if (uid != _loadedUid) {
+      _loadedUid = uid;
       _ids = {};
+      _busy.clear();
       notifyListeners();
-      return;
     }
-    try{
-      _ids = await _service.fetchFollowedIds(uid);
-      notifyListeners();
-    } catch(_){
+    if (uid == null) return;
 
+    try {
+      final ids = await _service.fetchFollowedIds(uid);
+      if (uid != _currentUid()) return;
+      _ids = ids;
+      notifyListeners();
+    } catch (_) {
     }
   }
 
-  Future<bool> toggle(String bookId) async{
-    final uid = _uid;
-    if (uid == null) return false;
-    try{
-      if (isFollowing(bookId)){
+
+  Future<FollowResult?> toggle(String bookId) async {
+    final uid = _currentUid();
+    if (uid == null) return FollowResult.failed;
+    if (!_busy.add(bookId)) return null;
+    final wasFollowing = isFollowing(bookId);
+    notifyListeners();
+
+    var result = FollowResult.saved;
+    try {
+      if (wasFollowing) {
         await _service.unfollow(uid, bookId);
-        _ids.remove(bookId);
-      } else{
+      } else {
         await _service.follow(uid, bookId);
-        _ids.add(bookId);
       }
-      notifyListeners();
-      return true;
-    } catch(_){
-      return false;
+    } on TimeoutException {
+      result = FollowResult.queued;
+    } catch (_) {
+      result = FollowResult.failed;
     }
+
+    if (uid != _currentUid()) return null;
+    _busy.remove(bookId);
+    if (result != FollowResult.failed) {
+      _ids = wasFollowing
+          ? _ids.difference({bookId})
+          : {..._ids, bookId};
+    }
+    notifyListeners();
+    return result;
   }
-
-
 }
