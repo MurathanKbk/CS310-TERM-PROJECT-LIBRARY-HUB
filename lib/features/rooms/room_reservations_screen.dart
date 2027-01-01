@@ -23,6 +23,7 @@ Future<bool> confirmRoomCancellation(
   final confirmed = await showDialog<bool>(
     context: context,
     builder: (context) => AlertDialog(
+      scrollable: true,
       title: const Text(
         'Cancel room reservation?',
         style: AppTextStyles.heading,

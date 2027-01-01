@@ -145,6 +145,7 @@ class _RoomBookingScreenState extends State<RoomBookingScreen> {
     final confirmed = await showDialog<bool>(
       context: context,
       builder: (context) => AlertDialog(
+        scrollable: true,
         title: Text(
           widget.previous == null ? 'Confirm Reservation' : 'Confirm Changes',
           style: AppTextStyles.heading,
