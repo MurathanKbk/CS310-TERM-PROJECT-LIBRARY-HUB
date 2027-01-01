@@ -58,6 +58,7 @@ class NotificationsScreen extends StatelessWidget {
                     onPressed: books.retry,
                     child: Text(books.error!),
                   ),
+                const RoomCacheNotice(),
                 if (roomBookings.isLoading || roomBookings.error != null)
                   const RoomStatus()
                 else if (!books.isLoading &&

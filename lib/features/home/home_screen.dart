@@ -175,6 +175,7 @@ class _HomeScreenState extends State<HomeScreen> {
               ],
             ),
             const SizedBox(height: AppSpacing.sm),
+            const RoomCacheNotice(),
             Text('Study rooms', style: AppTextStyles.heading),
             const SizedBox(height: AppSpacing.sm),
             if (!roomsReady)

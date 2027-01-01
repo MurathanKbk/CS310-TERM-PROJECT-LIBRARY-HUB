@@ -54,6 +54,8 @@ class TestStore extends Fake implements FirebaseFirestore {
   int counter = 0;
   bool failWrites = false;
   bool failReads = false;
+  bool fromCache = false;
+  bool metadataRequested = true;
   bool pauseReads = false;
 
   @override
@@ -113,13 +115,14 @@ class _Collection extends Fake implements CollectionReference<Data> {
     bool includeMetadataChanges = false,
     ListenSource source = ListenSource.defaultSource,
   }) async* {
+    db.metadataRequested &= includeMetadataChanges;
     if (db.failReads) throw StateError('read failed');
     _Query results() => _Query([
       for (final entry in db.docs.entries)
         if (entry.key.startsWith('$path/') &&
             (uid == null || entry.value['userId'] == uid))
           _Doc(entry.key.split('/').last, entry.value),
-    ]);
+    ], db.fromCache);
     if (!db.pauseReads) yield results();
     await for (final _ in db.changes.stream) {
       yield results();
@@ -138,8 +141,16 @@ class _Doc extends Fake implements QueryDocumentSnapshot<Data> {
   Data data() => value;
 }
 
+class _Metadata extends Fake implements SnapshotMetadata {
+  _Metadata(this.isFromCache);
+  @override
+  final bool isFromCache;
+}
+
 class _Query extends Fake implements QuerySnapshot<Data> {
-  _Query(this.docs);
+  _Query(this.docs, bool fromCache) : metadata = _Metadata(fromCache);
+  @override
+  final SnapshotMetadata metadata;
   @override
   final List<QueryDocumentSnapshot<Data>> docs;
 }

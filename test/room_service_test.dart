@@ -63,10 +63,10 @@ void main() {
   test('Reopening reads the same record, slots expose no owner and a second user cannot change it', () async {
     final a = await service.save('A', room, start, end);
     final reopened = RoomService(db);
-    final restored = (await reopened.watchMine('A').first).single;
+    final restored = (await reopened.watchMine('A').first).items.single;
     expect(restored.toMap(), a.toMap());
-    expect(await reopened.watchMine('B').first, isEmpty);
-    final publicRoom = (await reopened.watchRooms().first).first;
+    expect((await reopened.watchMine('B').first).items, isEmpty);
+    final publicRoom = (await reopened.watchRooms().first).items.first;
     expect(publicRoom.busy.keys, [a.id]);
     expect(publicRoom.toMap().toString(), isNot(contains('userId')));
     await expectLater(reopened.cancel('B', a), conflict);
@@ -74,7 +74,7 @@ void main() {
       reopened.save('B', room, start, end, previous: a),
       conflict,
     );
-    expect((await service.watchMine('A').first).length, 1);
+    expect((await service.watchMine('A').first).items.length, 1);
   });
 
   test('Stale availability is rechecked, adjacent slots work, cancellation releases just one slot', () async {
@@ -106,11 +106,11 @@ void main() {
       conflict,
     );
     await service.cancel('A', a);
-    final next = (await service.watchRooms().first).first;
+    final next = (await service.watchRooms().first).items.first;
     expect(next.busy.keys, [b.id]);
     expect(next.overlaps(start, end), isFalse);
     await service.save('B', room, start, end);
-    expect((await service.watchMine('B').first).length, 2);
+    expect((await service.watchMine('B').first).items.length, 2);
   });
 
   test(
@@ -131,12 +131,12 @@ void main() {
         conflict,
       );
       expect(
-        (await service.watchMine('A').first).single.startsAt,
+        (await service.watchMine('A').first).items.single.startsAt,
         edit.startsAt,
       );
       await service.cancel('A', edit);
-      expect(await service.watchMine('A').first, isEmpty);
-      expect((await service.watchRooms().first).first.busy, isEmpty);
+      expect((await service.watchMine('A').first).items, isEmpty);
+      expect((await service.watchRooms().first).items.first.busy, isEmpty);
     },
   );
 

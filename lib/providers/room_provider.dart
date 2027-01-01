@@ -12,14 +12,18 @@ class RoomProvider extends ChangeNotifier {
   final DateTime Function() now;
   String? _uid;
   int _session = 0;
-  StreamSubscription<List<Room>>? _roomEvents;
-  StreamSubscription<List<RoomReservation>>? _bookingEvents;
+  StreamSubscription<({List<Room> items, bool cached})>? _roomEvents;
+  StreamSubscription<({List<RoomReservation> items, bool cached})>?
+  _bookingEvents;
   Timer? _timer;
   Timer? _refreshTimer;
   List<Room>? _rooms;
   List<RoomReservation>? _mine;
   String? _error;
   bool _saving = false;
+  bool _roomsCached = false;
+  bool _bookingsCached = false;
+  bool get showingSavedData => _roomsCached || _bookingsCached;
 
   List<Room> get rooms => List.unmodifiable(_rooms ?? const <Room>[]);
   List<RoomReservation> get reservations =>
@@ -97,8 +101,7 @@ class RoomProvider extends ChangeNotifier {
     try {
       await subscription?.cancel();
     } catch (_) {
-      // This session is already invalid. Never report it to the next user.
-      debugPrint('A room listener closed with an error.');
+      // Nothing to update after logout.
     }
   }
 
@@ -109,6 +112,8 @@ class RoomProvider extends ChangeNotifier {
     _uid = uid;
     _rooms = null;
     _mine = null;
+    _roomsCached = false;
+    _bookingsCached = false;
     _error = null;
     _saving = false;
     notifyListeners();
@@ -137,13 +142,14 @@ class RoomProvider extends ChangeNotifier {
     try {
       _roomEvents = _service.watchRooms().listen((rooms) {
         if (session != _session) return;
-        _rooms = rooms;
+        _rooms = rooms.items;
+        _roomsCached = rooms.cached;
         changed();
       }, onError: fail);
       _bookingEvents = _service.watchMine(uid).listen((bookings) {
         if (session != _session) return;
-        _mine = bookings.where((b) => b.userId == uid).toList()
-          ..sort((a, b) => a.startsAt.compareTo(b.startsAt));
+        _mine = bookings.items;
+        _bookingsCached = bookings.cached;
         changed();
       }, onError: fail);
     } catch (e) {
@@ -156,6 +162,12 @@ class RoomProvider extends ChangeNotifier {
     if (uid == null || isLoading || _error != null || _saving) {
       throw const BookingException(
         'Room bookings are not ready. Please try again.',
+      );
+    }
+    // Firestore transactions need the current timetable to prevent overlaps.
+    if (showingSavedData) {
+      throw const BookingException(
+        'Reconnect to change room reservations. Nothing was saved.',
       );
     }
     final session = _session;

@@ -226,6 +226,7 @@ class _RoomBookingScreenState extends State<RoomBookingScreen> {
             : ListView(
                 padding: const EdgeInsets.all(AppSpacing.screenPadding),
                 children: [
+                  const RoomCacheNotice(),
                   Text(current.name, style: AppTextStyles.title),
                   const SizedBox(height: AppSpacing.lg),
                   AppTextField(

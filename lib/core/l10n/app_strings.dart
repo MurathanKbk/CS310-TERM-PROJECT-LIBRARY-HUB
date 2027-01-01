@@ -17,6 +17,8 @@ extension AppStrings on BuildContext {
 }
 
 const _turkish = <String, String>{
+  'Saved room data may be out of date. Reconnect to change bookings.':
+      'Kaydedilen oda bilgileri güncel olmayabilir. Rezervasyonu değiştirmek için internete bağlanın.',
   // Login, sign up, splash
   'Your campus library, in your pocket': 'Kampüs kütüphanen cebinde',
   'Welcome back': 'Tekrar hoş geldin',
@@ -187,9 +189,8 @@ const _turkish = <String, String>{
           "Ana sayfa'da ve Bildirimler'de görünür. Profil'den kapatabilirsin.",
   'Can I use the app without internet?': 'Uygulamayı internetsiz kullanabilir miyim?',
   'Yes. Your profile and recently loaded data stay visible offline. '
-          'Changes you make are saved on the device and sync when you are back online.':
-      'Evet. Profilin ve son yüklenen veriler internetsiz de görünür. '
-          'Yaptığın değişiklikler cihaza kaydedilir ve internete bağlanınca senkronize edilir.',
+          'To make, edit or cancel a room booking, you need a connection.':
+      'Evet. Profilini ve son verileri internetsiz görebilirsin. Oda rezervasyonu yapmak, değiştirmek veya iptal etmek için internet gerekir.',
   'I forgot my password. What should I do?': 'Şifremi unuttum. Ne yapmalıyım?',
   'Tap Forgot password? on the Login screen and we will email you a reset link.':
       'Giriş ekranında "Şifreni mi unuttun?"a dokun, sana bir sıfırlama '

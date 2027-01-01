@@ -97,9 +97,12 @@ class MyRoomReservationsScreen extends StatelessWidget {
             : ListView(
                 padding: const EdgeInsets.all(AppSpacing.screenPadding),
                 children: [
+                  const RoomCacheNotice(),
                   if (state.reservations.isEmpty)
-                    const Text(
-                      'No room reservations yet.',
+                    Text(
+                      state.showingSavedData
+                          ? 'No reservations saved on this device.'
+                          : 'No room reservations yet.',
                       style: AppTextStyles.body,
                     ),
                   for (final booking in state.reservations) ...[
@@ -149,6 +152,7 @@ class RoomReservationDetailsScreen extends StatelessWidget {
         child: ListView(
           padding: const EdgeInsets.all(AppSpacing.screenPadding),
           children: [
+            const RoomCacheNotice(),
             const Align(
               alignment: Alignment.centerLeft,
               child: NetworkCover(

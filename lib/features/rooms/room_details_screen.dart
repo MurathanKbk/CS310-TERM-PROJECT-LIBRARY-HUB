@@ -50,6 +50,7 @@ class RoomDetailsScreen extends StatelessWidget {
             : ListView(
                 padding: const EdgeInsets.all(AppSpacing.screenPadding),
                 children: [
+                  const RoomCacheNotice(),
                   const Align(
                     alignment: Alignment.centerLeft,
                     child: NetworkCover(

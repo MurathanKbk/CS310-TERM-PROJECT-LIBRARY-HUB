@@ -3,6 +3,7 @@ import 'package:flutter/material.dart';
 import 'package:provider/provider.dart';
 
 import '../../providers/room_provider.dart';
+import '../../core/widgets/stale_data_banner.dart';
 
 /// Inline so a room error never hides books on Home or Notifications.
 class RoomStatus extends StatelessWidget {
@@ -26,5 +27,20 @@ class RoomStatus extends StatelessWidget {
               ],
             ),
     );
+  }
+}
+
+class RoomCacheNotice extends StatelessWidget {
+  const RoomCacheNotice({super.key});
+
+  @override
+  Widget build(BuildContext context) {
+    final cached = context.select<RoomProvider, bool>(
+      (p) => p.showingSavedData,
+    );
+    // Firestore gives us the source of a snapshot, not its last sync time.
+    return cached
+        ? const StaleDataBanner(savedAt: null)
+        : const SizedBox.shrink();
   }
 }

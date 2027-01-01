@@ -71,6 +71,7 @@ class _RoomsScreenState extends State<RoomsScreen> {
                         const Text('Rooms', style: AppTextStyles.title),
                         const SizedBox(height: AppSpacing.md),
                       ],
+                      const RoomCacheNotice(),
                       AppTextField(
                         label: 'Search',
                         hint: 'Search by room name',
@@ -100,9 +101,11 @@ class _RoomsScreenState extends State<RoomsScreen> {
                       ),
                       const SizedBox(height: AppSpacing.sm),
                       if (rooms.isEmpty)
-                        const Center(
+                        Center(
                           child: Text(
-                            'No rooms found',
+                            bookings.showingSavedData && bookings.rooms.isEmpty
+                                ? 'Connect to load rooms.'
+                                : 'No rooms found',
                             style: AppTextStyles.body,
                           ),
                         ),

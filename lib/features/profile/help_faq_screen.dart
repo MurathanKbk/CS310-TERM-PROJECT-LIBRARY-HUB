@@ -36,7 +36,7 @@ class HelpFaqScreen extends StatelessWidget {
     (
       'Can I use the app without internet?',
       'Yes. Your profile and recently loaded data stay visible offline. '
-          'Changes you make are saved on the device and sync when you are back online.',
+          'To make, edit or cancel a room booking, you need a connection.',
     ),
     (
       'I forgot my password. What should I do?',

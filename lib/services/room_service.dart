@@ -17,25 +17,29 @@ class RoomService {
   CollectionReference<Map<String, dynamic>> get _bookings =>
       _db.collection('room_reservations');
 
-  Stream<List<Room>> watchRooms() => _rooms.snapshots().map(
-    (snapshot) =>
-        snapshot.docs
-            .map((doc) => Room.fromMap(doc.data(), id: doc.id))
-            .toList()
-          ..sort((a, b) => a.name.compareTo(b.name)),
-  );
-
-  Stream<List<RoomReservation>> watchMine(String uid) => _bookings
-      .where('userId', isEqualTo: uid)
-      .snapshots()
-      .map(
-        (snapshot) =>
+  Stream<({List<Room> items, bool cached})> watchRooms() =>
+      _rooms.snapshots(includeMetadataChanges: true).map((snapshot) {
+        final rooms =
             snapshot.docs
-                .map((d) => RoomReservation.fromMap(d.data(), id: d.id))
-                .where((r) => r.isValid && r.userId == uid)
+                .map((doc) => Room.fromMap(doc.data(), id: doc.id))
                 .toList()
-              ..sort((a, b) => a.startsAt.compareTo(b.startsAt)),
-      );
+              ..sort((a, b) => a.name.compareTo(b.name));
+        return (items: rooms, cached: snapshot.metadata.isFromCache);
+      });
+
+  Stream<({List<RoomReservation> items, bool cached})> watchMine(String uid) =>
+      _bookings
+          .where('userId', isEqualTo: uid)
+          .snapshots(includeMetadataChanges: true)
+          .map((snapshot) {
+            final bookings =
+                snapshot.docs
+                    .map((d) => RoomReservation.fromMap(d.data(), id: d.id))
+                    .where((r) => r.isValid && r.userId == uid)
+                    .toList()
+                  ..sort((a, b) => a.startsAt.compareTo(b.startsAt));
+            return (items: bookings, cached: snapshot.metadata.isFromCache);
+          });
 
   // A room is the common lock for all users competing for its time slots.
   // Firestore retries the entire check if a second device writes first.
