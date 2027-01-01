@@ -68,8 +68,6 @@ class MyBorrowingsScreen extends StatelessWidget {
   @override
   Widget build(BuildContext context) {
     final provider = context.watch<BorrowingProvider>();
-    final colors = Theme.of(context).colorScheme;
-
     Widget body;
     if (provider.isLoading) {
       body = const Center(child: CircularProgressIndicator());
