@@ -1,22 +1,45 @@
+import 'dart:async';
+
 import 'package:flutter/material.dart';
+
+import '../../services/last_tab.dart';
 
 import '../books/books_screen.dart';
 import '../home/home_screen.dart';
 import '../profile/profile_screen.dart';
 import '../rooms/rooms_screen.dart';
 
-
 class MainShell extends StatefulWidget {
-  const MainShell({super.key, this.initialIndex = 0});
+  const MainShell({super.key, required this.userId});
 
-  final int initialIndex;
+  final String userId;
 
   @override
   State<MainShell> createState() => _MainShellState();
 }
 
 class _MainShellState extends State<MainShell> {
-  late int _index = widget.initialIndex;
+  late final _lastTab = LastTab(widget.userId);
+  int _index = 0;
+  bool _selected = false;
+
+  @override
+  void initState() {
+    super.initState();
+    _restoreTab();
+  }
+
+  Future<void> _restoreTab() async {
+    final index = await _lastTab.load(_tabs.length);
+    if (!mounted || _selected || index == _index) return;
+    setState(() => _index = index);
+  }
+
+  void _selectTab(int index) {
+    _selected = true;
+    setState(() => _index = index);
+    unawaited(_lastTab.save(index));
+  }
 
   static const _tabs = <Widget>[
     HomeScreen(),
@@ -31,7 +54,7 @@ class _MainShellState extends State<MainShell> {
       body: IndexedStack(index: _index, children: _tabs),
       bottomNavigationBar: NavigationBar(
         selectedIndex: _index,
-        onDestinationSelected: (i) => setState(() => _index = i),
+        onDestinationSelected: _selectTab,
         destinations: const [
           NavigationDestination(
             icon: Icon(Icons.home_outlined),

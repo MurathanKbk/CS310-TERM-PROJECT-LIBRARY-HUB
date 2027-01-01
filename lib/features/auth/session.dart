@@ -24,9 +24,11 @@ Future<void> reloadUserData(BuildContext context) async {
 
 /// Opens the main app and removes auth screens from the back stack.
 void goToApp(BuildContext context) {
+  final uid = context.read<AuthProvider>().uid;
+  if (uid == null) return;
   reloadUserData(context);
   Navigator.of(context).pushAndRemoveUntil(
-    MaterialPageRoute<void>(builder: (_) => const MainShell()),
+    MaterialPageRoute<void>(builder: (_) => MainShell(userId: uid)),
     (route) => false,
   );
 }
